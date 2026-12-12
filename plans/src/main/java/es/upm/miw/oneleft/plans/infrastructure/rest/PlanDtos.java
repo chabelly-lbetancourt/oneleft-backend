@@ -9,13 +9,16 @@ import es.upm.miw.oneleft.plans.domain.model.ArrivalStatus;
 import es.upm.miw.oneleft.plans.domain.model.CheckIn;
 import es.upm.miw.oneleft.plans.domain.model.Compatibility;
 import es.upm.miw.oneleft.plans.domain.model.CompatibilityReason;
+import es.upm.miw.oneleft.plans.domain.model.EstimatedCost;
 import es.upm.miw.oneleft.plans.domain.model.DeviceLocation;
 import es.upm.miw.oneleft.plans.domain.model.Level;
+import es.upm.miw.oneleft.plans.domain.model.MaterialItem;
 import es.upm.miw.oneleft.plans.domain.model.MeetingPoint;
 import es.upm.miw.oneleft.plans.domain.model.Minimum;
 import es.upm.miw.oneleft.plans.domain.model.NearbyPlan;
 import es.upm.miw.oneleft.plans.domain.model.Participant;
 import es.upm.miw.oneleft.plans.domain.model.Plan;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeeds;
 import es.upm.miw.oneleft.plans.domain.model.PlanStatus;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -96,7 +99,64 @@ public final class PlanDtos {
                     + "decides. False if absent") Boolean chooseCompanion,
             @Valid @Schema(description = "For whom the plan is (HU-070): everyone if absent") AudienceDto audience,
             @Schema(description = "Deadline of the minimum: at least 5 minutes from now and not after the start",
-                    example = "2026-09-28T16:30:00Z") Instant minimumDeadline) {
+                    example = "2026-09-28T16:30:00Z") Instant minimumDeadline,
+            @Schema(description = "What the plan is expected to cost each person (HU-041): unsaid if absent")
+            CostDto costPerPerson,
+            @ArraySchema(arraySchema = @Schema(description = "What the plan needs (HU-041), at most 20 things: "
+                    + "nothing if absent. Nobody brings them yet"))
+            List<MaterialRequest> material) {
+
+        /** The needs of the plan (HU-041), checked in the domain so that each mistake gets its own code. */
+        PlanNeeds needs() {
+            var names = material == null ? List.<String>of()
+                    : material.stream().map(item -> item == null ? null : item.name()).toList();
+            return PlanNeeds.of(costPerPerson == null ? null : costPerPerson.toDomain(), names);
+        }
+    }
+
+    @Schema(description = "What a plan is expected to cost each person (HU-041), as its organizer estimates it. "
+            + "Information only: nobody pays anything in OneLeft")
+    public record CostDto(
+            @Schema(description = "Amount in cents, never a decimal number: 1250 is 12,50 €; 0 says it is free. "
+                    + "Otherwise plan.cost.amount", minimum = "0", maximum = "100000", example = "1250",
+                    type = "integer", format = "int32", requiredMode = Schema.RequiredMode.REQUIRED)
+            Number amountCents,
+            @Schema(description = "ISO 4217 code. Only EUR for now; otherwise plan.cost.currency", example = "EUR",
+                    allowableValues = {EstimatedCost.EURO}, requiredMode = Schema.RequiredMode.REQUIRED)
+            String currency) {
+
+        static CostDto of(EstimatedCost cost) {
+            return cost == null ? null : new CostDto(cost.amountCents(), cost.currency());
+        }
+
+        /** A number with decimals is not rounded: it is rejected like a missing amount. */
+        EstimatedCost toDomain() {
+            return EstimatedCost.of(amountCents instanceof Integer cents ? cents : null, currency);
+        }
+    }
+
+    @Schema(description = "Something the plan needs (HU-041)")
+    public record MaterialRequest(
+            @Schema(description = "From 1 to 60 characters; otherwise plan.material.name", example = "Padel racket",
+                    maxLength = MaterialItem.MAX_NAME_LENGTH, requiredMode = Schema.RequiredMode.REQUIRED)
+            String name) {
+    }
+
+    @Schema(description = "Something the plan needs (HU-041) and whether someone brings it")
+    public record MaterialItemDto(
+            UUID id, @Schema(example = "Padel racket") String name,
+            @Schema(description = "Someone brings it; false: someone is still missing with it") boolean covered,
+            @Schema(description = "Who brings it. Only for the group of the plan: null for anyone else, and while "
+                    + "nobody brings it") UUID broughtBy,
+            @Schema(description = "Their name in the plan, with the same rule", example = "Lucía")
+            String broughtByName) {
+
+        /** As {@code viewer} sees it: who brings each thing is only for the group of the plan. */
+        static MaterialItemDto of(MaterialItem item, Plan plan, UUID viewer) {
+            var named = item.covered() && viewer != null && plan.isMember(viewer) && plan.isMember(item.broughtBy());
+            return new MaterialItemDto(item.id(), item.name(), item.covered(), named ? item.broughtBy() : null,
+                    named ? plan.memberName(item.broughtBy()) : null);
+        }
     }
 
     @Schema(description = "Minimum of participants (HU-039): if it is not reached by the deadline, the plan is "
@@ -174,7 +234,13 @@ public final class PlanDtos {
                                @Schema(description = "How well the plan fits me (HU-031): only in the detail of a "
                                        + "plan and in the nearby plans, and null if the plan is mine or my profile "
                                        + "is not known")
-                               CompatibilityDto compatibility) {
+                               CompatibilityDto compatibility,
+                               @Schema(description = "What the plan is expected to cost each person (HU-041): "
+                                       + "information only, and null while its organizer has not said it")
+                               CostDto costPerPerson,
+                               @Schema(description = "What the plan needs (HU-041), in the order it was added; "
+                                       + "empty if nothing")
+                               List<MaterialItemDto> material) {
 
         /** The plan without the statuses of arrival: for anyone, such as in the nearby search. */
         static PlanResponse of(Plan plan) {
@@ -198,7 +264,9 @@ public final class PlanDtos {
                     arrivals, plan.requiresApproval(),
                     viewer == null ? null : plan.requestOf(viewer)
                             .map(request -> JoinRequestController.JoinRequestDto.of(plan, request)).orElse(null),
-                    AudienceDto.of(plan.audience()), CompatibilityDto.of(compatibility));
+                    AudienceDto.of(plan.audience()), CompatibilityDto.of(compatibility),
+                    CostDto.of(plan.needs().costPerPerson()),
+                    plan.needs().material().stream().map(item -> MaterialItemDto.of(item, plan, viewer)).toList());
         }
     }
 

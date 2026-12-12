@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -60,6 +61,8 @@ public class Plan {
     private final List<JoinRequest> requests;
     /** For whom the plan is, by gender and age (HU-070). */
     private final Audience audience;
+    /** The material and the cost per person (HU-041) */
+    private final PlanNeeds needs;
     /** Concurrency token of the persisted aggregate (optimistic locking). */
     private final long version;
 
@@ -142,6 +145,17 @@ public class Plan {
                 PlanStatus status, Instant publishedAt, List<Participant> participants, List<Participant> waitlist,
                 Instant remindedAt, Minimum minimum, List<Arrival> arrivals, boolean requiresApproval,
                 List<JoinRequest> requests, Audience audience, long version) {
+        this(id, organizer, activity, activityOther, title, description, meetingPoint, startsAt, spots, occupied,
+                level, status, publishedAt, participants, waitlist, remindedAt, minimum, arrivals, requiresApproval,
+                requests, audience, PlanNeeds.NONE, version);
+    }
+
+    @SuppressWarnings("java:S107") // Full reconstruction of the aggregate from persistence
+    public Plan(UUID id, Organizer organizer, Activity activity, String activityOther, String title,
+                String description, MeetingPoint meetingPoint, Instant startsAt, int spots, int occupied, Level level,
+                PlanStatus status, Instant publishedAt, List<Participant> participants, List<Participant> waitlist,
+                Instant remindedAt, Minimum minimum, List<Arrival> arrivals, boolean requiresApproval,
+                List<JoinRequest> requests, Audience audience, PlanNeeds needs, long version) {
         if (id == null || organizer == null || activity == null || meetingPoint == null || startsAt == null
                 || status == null || publishedAt == null) {
             throw new ValidationException("plan.missingData", "Required plan data is missing");
@@ -189,6 +203,7 @@ public class Plan {
         this.requiresApproval = requiresApproval;
         this.requests = requests == null ? List.of() : List.copyOf(requests);
         this.audience = audience == null ? Audience.EVERYONE : audience;
+        this.needs = needs == null ? PlanNeeds.NONE : needs;
         this.version = version;
     }
 
@@ -258,6 +273,16 @@ public class Plan {
                                String description, MeetingPoint meetingPoint, Instant startsAt, int spots,
                                Level level, Integer minParticipants, Instant minimumDeadline,
                                boolean requiresApproval, Audience audience, Clock clock) {
+        return publish(organizer, activity, activityOther, title, description, meetingPoint, startsAt, spots, level,
+                minParticipants, minimumDeadline, requiresApproval, audience, PlanNeeds.NONE, clock);
+    }
+
+    /** The same, with the material it needs and what it costs each person (HU-041). */
+    @SuppressWarnings("java:S107")
+    public static Plan publish(Organizer organizer, Activity activity, String activityOther, String title,
+                               String description, MeetingPoint meetingPoint, Instant startsAt, int spots,
+                               Level level, Integer minParticipants, Instant minimumDeadline,
+                               boolean requiresApproval, Audience audience, PlanNeeds needs, Clock clock) {
         var now = clock.instant();
         if (startsAt == null || startsAt.isBefore(now.plus(MIN_LEAD_TIME))) {
             throw new ValidationException("plan.startsTooSoon", "The plan must start in at least "
@@ -271,7 +296,8 @@ public class Plan {
         var remindedAt = startsAt.minus(REMINDER_LEAD).isAfter(now) ? null : now;
         return new Plan(UUID.randomUUID(), organizer, activity, activityOther, title, description, meetingPoint,
                 startsAt, spots, 0, level, PlanStatus.OPEN, now, List.of(), List.of(), remindedAt,
-                minimum(minParticipants, minimumDeadline, now), List.of(), requiresApproval, List.of(), audience, 0);
+                minimum(minParticipants, minimumDeadline, now), List.of(), requiresApproval, List.of(), audience,
+                needs, 0);
     }
 
     private static Minimum minimum(Integer participants, Instant deadline, Instant now) {
@@ -515,7 +541,7 @@ public class Plan {
             newOccupied = occupied;
         }
         var plan = with(newOccupied, newOccupied == spots ? PlanStatus.FULL : PlanStatus.OPEN, remaining, waiting,
-                remindedAt, minimum, arrivalsWithout(userId));
+                remindedAt, minimum, arrivalsWithout(userId)).withNeeds(needs.without(userId));
         return new PlanLeft(plan, leaving, promoted, now);
     }
 
@@ -751,6 +777,50 @@ public class Plan {
         }
     }
 
+    /** The material and the cost per person (HU-041). */
+    public PlanNeeds needs() {
+        return needs;
+    }
+
+    /**
+     * The organizer says what the plan is expected to cost each person (HU-041), until it starts; {@code null} takes
+     * it back. It is information: nobody pays anything here.
+     */
+    public Plan estimateCost(UUID organizerId, EstimatedCost cost, Clock clock) {
+        return changeNeeds(organizerId, clock, current -> current.costing(cost));
+    }
+
+    /** The organizer adds something the plan needs (HU-041), which nobody brings yet. */
+    public Plan addMaterial(UUID organizerId, String name, Clock clock) {
+        return changeNeeds(organizerId, clock, current -> current.adding(name));
+    }
+
+    /** The organizer takes something off the list, whoever was bringing it. */
+    public Plan removeMaterial(UUID organizerId, UUID itemId, Clock clock) {
+        return changeNeeds(organizerId, clock, current -> current.removing(itemId));
+    }
+
+    /** Only the organizer writes the needs of the plan, and only until it starts. */
+    private Plan changeNeeds(UUID organizerId, Clock clock, UnaryOperator<PlanNeeds> change) {
+        if (!organizer.id().equals(organizerId)) {
+            throw new NotOrganizerException();
+        }
+        checkCanAnnounce(organizerId, clock.instant());
+        return withNeeds(change.apply(needs));
+    }
+
+    /** Someone of the group says they bring something of the list (HU-041), until the plan starts. */
+    public Plan bringMaterial(UUID userId, UUID itemId, Clock clock) {
+        checkCanAnnounce(userId, clock.instant());
+        return withNeeds(needs.broughtBy(itemId, userId));
+    }
+
+    /** Someone of the group no longer brings it: someone is missing with it again. */
+    public Plan releaseMaterial(UUID userId, UUID itemId, Clock clock) {
+        checkCanAnnounce(userId, clock.instant());
+        return withNeeds(needs.releasedBy(itemId, userId));
+    }
+
     private List<Arrival> arrivalsWithout(UUID userId) {
         return arrivals.stream().filter(arrival -> !arrival.userId().equals(userId)).toList();
     }
@@ -768,14 +838,21 @@ public class Plan {
                       List<Arrival> newArrivals) {
         return new Plan(id, organizer, activity, activityOther, title, description, meetingPoint, startsAt, spots,
                 newOccupied, level, newStatus, publishedAt, newParticipants, newWaitlist, newRemindedAt, newMinimum,
-                newArrivals, requiresApproval, requests, audience, version);
+                newArrivals, requiresApproval, requests, audience, needs, version);
     }
 
     /** Copy of this plan with other requests; the rest stays. */
     private Plan withRequests(List<JoinRequest> newRequests) {
         return new Plan(id, organizer, activity, activityOther, title, description, meetingPoint, startsAt, spots,
                 occupied, level, status, publishedAt, participants, waitlist, remindedAt, minimum, arrivals,
-                requiresApproval, newRequests, audience, version);
+                requiresApproval, newRequests, audience, needs, version);
+    }
+
+    /** Copy of this plan with other needs; the rest stays. */
+    private Plan withNeeds(PlanNeeds newNeeds) {
+        return new Plan(id, organizer, activity, activityOther, title, description, meetingPoint, startsAt, spots,
+                occupied, level, status, publishedAt, participants, waitlist, remindedAt, minimum, arrivals,
+                requiresApproval, requests, audience, newNeeds, version);
     }
 
     /** Event of the last join: who joined, how many spots are left and whether the plan is now full. */

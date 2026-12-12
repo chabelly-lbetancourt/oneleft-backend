@@ -155,6 +155,21 @@ public class PlanEntity {
     @Fetch(FetchMode.SELECT)
     private Set<AccessibilityFeature> accessibility = new HashSet<>();
 
+    /** What the plan is expected to cost each person (HU-041), in cents and with its currency; both null if unsaid */
+    @Column(name = "cost_per_person_cents")
+    private Integer costPerPersonCents;
+
+    @Column(name = "cost_currency", length = 3)
+    private String costCurrency;
+
+    /** The material of the plan and who brings it (HU-041); in batches like the people, for the nearby search */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "plan_material", joinColumns = @JoinColumn(name = "plan_id"))
+    @OrderBy("itemOrder")
+    @BatchSize(size = 50)
+    @Fetch(FetchMode.SELECT)
+    private List<MaterialEmbeddable> material = new ArrayList<>();
+
     protected PlanEntity() {
     }
 
@@ -166,7 +181,8 @@ public class PlanEntity {
                List<WaitingEmbeddable> waitlist, Instant remindedAt, Integer minParticipants,
                Instant minimumDeadline, Instant confirmedAt, List<ArrivalEmbeddable> arrivals, boolean requiresApproval,
                List<JoinRequestEmbeddable> requests, AudienceGender audienceGender, Integer minAge, Integer maxAge,
-               Set<AccessibilityFeature> accessibility, long version) {
+               Set<AccessibilityFeature> accessibility, Integer costPerPersonCents, String costCurrency,
+               List<MaterialEmbeddable> material, long version) {
         this.id = id;
         this.organizerId = organizerId;
         this.organizerName = organizerName;
@@ -195,6 +211,9 @@ public class PlanEntity {
         this.minAge = minAge;
         this.maxAge = maxAge;
         this.accessibility = new HashSet<>(accessibility);
+        this.costPerPersonCents = costPerPersonCents;
+        this.costCurrency = costCurrency;
+        this.material = new ArrayList<>(material);
         this.version = version;
     }
 
@@ -221,6 +240,9 @@ public class PlanEntity {
     Integer getMinAge() { return minAge; }
     Integer getMaxAge() { return maxAge; }
     Set<AccessibilityFeature> getAccessibility() { return accessibility; }
+    Integer getCostPerPersonCents() { return costPerPersonCents; }
+    String getCostCurrency() { return costCurrency; }
+    List<MaterialEmbeddable> getMaterial() { return material; }
     Instant getRemindedAt() { return remindedAt; }
     Integer getMinParticipants() { return minParticipants; }
     Instant getMinimumDeadline() { return minimumDeadline; }
