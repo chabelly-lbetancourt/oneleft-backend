@@ -2,6 +2,7 @@ package es.upm.miw.oneleft.plans.infrastructure.rest;
 
 import es.upm.miw.oneleft.plans.domain.model.DraftUnavailableException;
 import es.upm.miw.oneleft.plans.domain.model.JoinRejectedException;
+import es.upm.miw.oneleft.plans.domain.model.MaterialNotFoundException;
 import es.upm.miw.oneleft.plans.domain.model.MemoryForbiddenException;
 import es.upm.miw.oneleft.plans.domain.model.MemoryNotFoundException;
 import es.upm.miw.oneleft.plans.domain.model.MemoryStorageUnavailableException;
@@ -66,6 +67,11 @@ public class ApiExceptionHandler {
     ProblemDetail draftUnavailable(DraftUnavailableException exception) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "The assistant is not available now",
                 DraftUnavailableException.CODE);
+    }
+
+    @ExceptionHandler(MaterialNotFoundException.class)
+    ProblemDetail materialNotFound(MaterialNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, exception.getMessage(), MaterialNotFoundException.CODE);
     }
 
     @ExceptionHandler(MemoryNotFoundException.class)

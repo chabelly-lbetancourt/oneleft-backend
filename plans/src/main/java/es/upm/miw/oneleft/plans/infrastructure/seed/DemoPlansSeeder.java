@@ -2,9 +2,12 @@ package es.upm.miw.oneleft.plans.infrastructure.seed;
 
 import es.upm.miw.oneleft.plans.domain.model.AccessibilityFeature;
 import es.upm.miw.oneleft.plans.domain.model.Activity;
+import es.upm.miw.oneleft.plans.domain.model.Audience;
+import es.upm.miw.oneleft.plans.domain.model.EstimatedCost;
 import es.upm.miw.oneleft.plans.domain.model.Level;
 import es.upm.miw.oneleft.plans.domain.model.MeetingPoint;
 import es.upm.miw.oneleft.plans.domain.model.Organizer;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeeds;
 import es.upm.miw.oneleft.plans.domain.port.in.PublishPlanCommand;
 import es.upm.miw.oneleft.plans.domain.port.in.PublishPlanUseCase;
 import es.upm.miw.oneleft.plans.domain.port.in.QueryPlansUseCase;
@@ -43,13 +46,21 @@ public class DemoPlansSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoPlansSeeder.class);
 
     private record DemoPlan(Organizer organizer, Activity activity, String title, String description,
-                            MeetingPoint place, Duration startsIn, int spots, Level level) {
+                            MeetingPoint place, Duration startsIn, int spots, Level level, PlanNeeds needs) {
+
+        /** A plan that needs nothing and says nothing about its cost (HU-041). */
+        @SuppressWarnings("java:S107")
+        DemoPlan(Organizer organizer, Activity activity, String title, String description, MeetingPoint place,
+                 Duration startsIn, int spots, Level level) {
+            this(organizer, activity, title, description, place, startsIn, spots, level, PlanNeeds.NONE);
+        }
     }
 
     static final List<DemoPlan> PLANS = List.of(
             new DemoPlan(LUCIA, Activity.PADEL, "Partido de pádel, falta uno", "Nivel medio, pista cubierta",
                     new MeetingPoint("Pistas del polideportivo de Vallecas", 40.3912, -3.6287), Duration.ofMinutes(90),
-                    1, Level.INTERMEDIATE),
+                    1, Level.INTERMEDIATE, PlanNeeds.of(new EstimatedCost(600, EstimatedCost.EURO),
+                    List.of("Pala de pádel", "Bote de pelotas"))),
             new DemoPlan(ANA, Activity.RUNNING, "Rodaje suave por el parque", "5 km a ritmo tranquilo",
                     new MeetingPoint("Parque Lineal de Palomeras", 40.3845, -3.6352), Duration.ofMinutes(45), 3,
                     Level.BEGINNER),
@@ -93,7 +104,7 @@ public class DemoPlansSeeder implements ApplicationRunner {
         var now = clock.instant();
         PLANS.forEach(plan -> publishPlan.publish(new PublishPlanCommand(plan.organizer(), plan.activity(),
                 plan.title(), plan.description(), plan.place(), now.plus(plan.startsIn()), plan.spots(),
-                plan.level())));
+                plan.level(), null, null, null, false, Audience.EVERYONE, plan.needs())));
         log.info("Seed: {} demo plans published around Vallecas", PLANS.size());
     }
 }

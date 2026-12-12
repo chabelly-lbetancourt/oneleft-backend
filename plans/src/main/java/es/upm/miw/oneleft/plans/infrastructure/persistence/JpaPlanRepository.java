@@ -3,12 +3,14 @@ package es.upm.miw.oneleft.plans.infrastructure.persistence;
 import es.upm.miw.oneleft.plans.domain.model.Activity;
 import es.upm.miw.oneleft.plans.domain.model.Audience;
 import es.upm.miw.oneleft.plans.domain.model.ConcurrentPlanUpdateException;
+import es.upm.miw.oneleft.plans.domain.model.EstimatedCost;
 import es.upm.miw.oneleft.plans.domain.model.MeetingPoint;
 import es.upm.miw.oneleft.plans.domain.model.Minimum;
 import es.upm.miw.oneleft.plans.domain.model.NearbySearch;
 import es.upm.miw.oneleft.plans.domain.model.Organizer;
 import es.upm.miw.oneleft.plans.domain.model.Participant;
 import es.upm.miw.oneleft.plans.domain.model.Plan;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeeds;
 import es.upm.miw.oneleft.plans.domain.model.RecentPlan;
 import es.upm.miw.oneleft.plans.domain.model.PlanStatus;
 import es.upm.miw.oneleft.plans.domain.port.out.PlanRepository;
@@ -23,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 /**
  * Output adapter with Spring Data JPA, Hibernate Spatial and PostGIS.
@@ -51,6 +54,10 @@ public class JpaPlanRepository implements PlanRepository {
         var participants = plan.participants().stream().map(JpaPlanRepository::toEmbeddable).toList();
         var waitlist = plan.waitlist().stream().map(JpaPlanRepository::toWaiting).toList();
         var minimum = plan.minimum();
+        var cost = plan.needs().costPerPerson();
+        var items = plan.needs().material();
+        var material = IntStream.range(0, items.size())
+                .mapToObj(order -> new MaterialEmbeddable(items.get(order), order)).toList();
         var entity = new PlanEntity(plan.id(), plan.organizer().id(), plan.organizer().name(), plan.activity(),
                 plan.activityOther(), plan.title(), plan.description(), point.name(), location, plan.startsAt(), plan.spots(),
                 plan.occupied(), plan.level(), plan.status(), plan.publishedAt(), participants, waitlist,
@@ -58,7 +65,9 @@ public class JpaPlanRepository implements PlanRepository {
                 minimum == null ? null : minimum.deadline(), minimum == null ? null : minimum.confirmedAt(),
                 plan.arrivals().stream().map(ArrivalEmbeddable::new).toList(), plan.requiresApproval(),
                 plan.requests().stream().map(JoinRequestEmbeddable::new).toList(), plan.audience().gender(),
-                plan.audience().minAge(), plan.audience().maxAge(), point.accessibility(), plan.version());
+                plan.audience().minAge(), plan.audience().maxAge(), point.accessibility(),
+                cost == null ? null : cost.amountCents(), cost == null ? null : cost.currency(), material,
+                plan.version());
         try {
             // Flushing here makes a stale version fail inside the adapter, where it becomes a domain exception
             return toDomain(jpa.saveAndFlush(entity));
@@ -119,7 +128,13 @@ public class JpaPlanRepository implements PlanRepository {
                         : new Minimum(e.getMinParticipants(), e.getMinimumDeadline(), e.getConfirmedAt()),
                 e.getArrivals().stream().map(ArrivalEmbeddable::toDomain).toList(), e.isRequiresApproval(),
                 e.getRequests().stream().map(JoinRequestEmbeddable::toDomain).toList(),
-                new Audience(e.getAudienceGender(), e.getMinAge(), e.getMaxAge()), e.getVersion());
+                new Audience(e.getAudienceGender(), e.getMinAge(), e.getMaxAge()), needs(e), e.getVersion());
+    }
+
+    private static PlanNeeds needs(PlanEntity e) {
+        var cost = e.getCostPerPersonCents() == null ? null
+                : new EstimatedCost(e.getCostPerPersonCents(), e.getCostCurrency());
+        return new PlanNeeds(cost, e.getMaterial().stream().map(MaterialEmbeddable::toDomain).toList());
     }
 
     private static ParticipantEmbeddable toEmbeddable(Participant person) {

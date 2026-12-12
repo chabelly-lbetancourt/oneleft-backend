@@ -98,10 +98,12 @@ public class PlanController {
             description = "Publishes a plan that starts between 5 minutes and 12 hours from now, with the free spots "
                     + "still to fill and, optionally, a minimum of participants with its deadline (HU-039): if fewer "
                     + "people have joined by then, the plan is cancelled. The organizer can say what makes the "
-                    + "place accessible in `meetingPoint.accessibility` (HU-046). Emits the PlanPublished event.")
+                    + "place accessible in `meetingPoint.accessibility` (HU-046), and what the plan needs and costs "
+                    + "each person in `material` and `costPerPerson` (HU-041). Emits the PlanPublished event.")
     @ApiResponse(responseCode = "201", description = "Plan published")
     @ApiResponse(responseCode = "400", description = "Invalid data; plan.accessibility when a feature of the "
-            + "place is not in the list", content = @Content)
+            + "place is not in the list; plan.cost.amount, plan.cost.currency, plan.material.name or "
+            + "plan.material.limit for the needs of the plan (HU-041)", content = @Content)
     @ApiResponse(responseCode = "401", description = "Missing or invalid token", content = @Content)
     @ApiResponse(responseCode = "409", description = "plan.tooManyActive: the organizer already has as many plans "
             + "that have not started as their reputation allows (HU-063): 5, or up to 10 with the level; the "
@@ -113,7 +115,7 @@ public class PlanController {
                 request.description(), request.meetingPoint().toDomain(), request.startsAt(), request.spots(),
                 request.level(), request.minParticipants(), request.minimumDeadline(), request.activityOther(),
                 Boolean.TRUE.equals(request.chooseCompanion()),
-                request.audience() == null ? Audience.EVERYONE : request.audience().toDomain()));
+                request.audience() == null ? Audience.EVERYONE : request.audience().toDomain(), request.needs()));
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path(PLAN).buildAndExpand(plan.id()).toUri();
         return ResponseEntity.created(location).body(PlanResponse.of(plan));
     }

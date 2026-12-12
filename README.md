@@ -10,7 +10,7 @@ Microservicios con **Spring Boot** y arquitectura hexagonal, expuestos a través
 
 - `gateway`: punto de entrada único (Spring Cloud Gateway).
 - `users`: usuarios, perfiles y reputación.
-- `plans`: publicación de planes, plazas, caducidad y búsqueda de planes cercanos (PostGIS) en tiempo real (SSE), con la compatibilidad de cada plan con quien lo mira (HU-031, [ver más abajo](#compatibilidad-por-nivel-y-aficiones-hu-031)) y la accesibilidad del lugar que declara quien organiza (HU-046, [ver más abajo](#planes-con-accesibilidad-hu-046)).
+- `plans`: publicación de planes, plazas, caducidad y búsqueda de planes cercanos (PostGIS) en tiempo real (SSE), con la compatibilidad de cada plan con quien lo mira (HU-031, [ver más abajo](#compatibilidad-por-nivel-y-aficiones-hu-031)) la accesibilidad del lugar que declara quien organiza (HU-046, [ver más abajo](#planes-con-accesibilidad-hu-046)) y el material y el coste por persona de cada plan (HU-041, [ver más abajo](#material-y-gastos-del-plan-hu-041)).
 - `notifications`: avisos de planes cercanos (HU-006): preferencias de cada persona, a quién avisar y Web Push.
 - `chat`: chat de cada plan en tiempo real (HU-008) por WebSocket, con el gateway como relé.
 - `social`: seguir a personas (HU-047), con perfiles públicos o privados y solicitudes, el feed de actividad (HU-051) y bloquear y reportar a personas y planes (HU-033).
@@ -392,6 +392,54 @@ no se guarda nada sobre la salud ni las necesidades de ninguna persona (el filtr
   accesibilidad.
 - **Pendiente:** el plan no se puede editar después de publicarlo, así que tampoco su accesibilidad; y el asistente
   de HU-010 no la propone.
+
+### Material y gastos del plan (HU-041)
+
+Quien organiza un plan dice qué material hace falta y cuánto calcula que cuesta por persona, y el grupo dice qué lleva
+cada uno, para que nadie se lleve sorpresas. Es **solo información**: en OneLeft no se paga, no se cobra y no se
+apunta ninguna deuda (HU-018 está descartada).
+
+- **Coste por persona:** `costPerPerson` es `{"amountCents": 1250, "currency": "EUR"}` o `null` si no se ha dicho
+  nada. El importe es un **entero en céntimos**, nunca un decimal (`12.5` se rechaza, no se redondea), de `0`
+  (gratis) a `100000` (1000 €); la moneda es explícita y, por ahora, solo `EUR`.
+- **Material:** `material` es una lista (vacía si no hay nada) en el orden en que se añadió, con un máximo de 20
+  cosas. Cada una lleva `id`, `name` (de 1 a 60 caracteres), `covered` (alguien la lleva; `false` es «falta alguien
+  con…») y, **solo para el grupo del plan** (quien organiza y quienes se han unido), `broughtBy` y `broughtByName`
+  con quién la lleva. Quien no se ha unido ve si está cubierta, no por quién.
+- **Publicar:** `POST /api/v1/plans` admite `costPerPerson` y `material` (`[{"name": "Pala de pádel"}]`), los dos
+  opcionales.
+- **Dónde sale:** `costPerPerson` y `material` van en todas las respuestas con un plan (`PlanResponse`): el detalle,
+  cada `plan` de `GET /api/v1/plans/nearby` (la tarjeta), `GET /api/v1/plans/mine` y las respuestas de unirse y
+  salir. No van en la vista pública de un plan compartido ni en la del contacto de confianza.
+
+| Petición | Quién | Respuesta |
+|---|---|---|
+| `PUT /api/v1/plans/{planId}/cost` con `{"amountCents", "currency"}` | Quien organiza | `200` con el plan |
+| `DELETE /api/v1/plans/{planId}/cost` | Quien organiza | `200` con el plan (`costPerPerson: null`) |
+| `POST /api/v1/plans/{planId}/material` con `{"name"}` | Quien organiza | `201` con el plan; lo nuevo va al final |
+| `DELETE /api/v1/plans/{planId}/material/{itemId}` | Quien organiza | `200` con el plan |
+| `PUT /api/v1/plans/{planId}/material/{itemId}/bringer` (sin cuerpo) | El grupo | `200` con el plan: «lo llevo yo» |
+| `DELETE /api/v1/plans/{planId}/material/{itemId}/bringer` | El grupo | `200` con el plan: «ya no lo llevo» |
+
+- **Reglas:** todo se puede cambiar hasta que el plan empieza. Decir dos veces «lo llevo yo» no cambia nada; lo que
+  ya lleva otra persona no se puede coger, y «ya no lo llevo» solo quita lo propio. Quien sale del plan deja de
+  llevar lo que había dicho (vuelve a faltar). Los cambios se guardan con el bloqueo optimista del plan: si dos
+  personas dicen a la vez que llevan lo mismo, solo una se lo queda.
+- **Errores** (`code` del *Problem Details*): `400` `plan.cost.amount`, `plan.cost.currency`, `plan.material.name` y
+  `plan.material.limit`; `401` sin token; `403` `plan.notOrganizer` (el coste y la lista solo los escribe quien
+  organiza); `404` `plan.notFound` y `plan.material.notFound`; `409` `plan.material.taken` (ya lo lleva otra
+  persona), `plan.notParticipant` (no es del grupo), `plan.started` (el plan ha empezado, terminado o se ha
+  cancelado) y `plan.busy`.
+- **Datos:** columnas `cost_per_person_cents` y `cost_currency` en `plan` (las dos nulas o ninguna) y tabla
+  `plan_material` (`plan_id`, `id`, `name`, `brought_by`, `item_order`), que se borra con el plan
+  (`V21__plan_needs.sql`, compatible hacia atrás: los planes anteriores quedan sin coste ni material).
+- **Mis datos y borrar la cuenta (HU-045):** `GET /api/v1/plans/me/data` añade `materialRequested` (lo que pedí en
+  mis planes), `materialBrought` (lo que dije que llevaba) y el coste en `plansOrganized`. Al borrar la cuenta se
+  quita su nombre de todo lo que llevaba, que vuelve a faltar.
+- **Datos de ejemplo:** el plan «Partido de pádel, falta uno» del perfil `seed` cuesta 6 € por persona y pide una
+  pala y un bote de pelotas.
+- **Pendiente:** no hay aviso en tiempo real cuando cambia el material o el coste (la web lo ve al volver a pedir el
+  plan); no hay reparto de gastos reales entre el grupo; y el asistente de HU-010 no los propone.
 
 ### Ventajas por reputación (HU-063)
 
