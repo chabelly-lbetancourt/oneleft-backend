@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SharePageTest {
 
     private final SharePage page = new SharePage(new ShareProperties(URI.create("http://localhost:4200"),
-            ZoneId.of("Europe/Madrid")));
+            ZoneId.of("Europe/Madrid")), CLOCK);
 
     @Test
     void everyActivityHasANameInSpanishAndEnglish() {
@@ -41,5 +41,19 @@ class SharePageTest {
         var html = page.of(plan, Locale.forLanguageTag("es"));
 
         assertThat(html).contains("&lt;b&gt;Cerámica&lt;/b&gt;").doesNotContain("<b>Cerámica</b>");
+    }
+
+    @Test
+    void aPlanThatIsNotTodaySaysTheDayOfTheWeek() {
+        // Monday 28/09/2026 at 18:00 in Madrid: in one hour is today; in 30 hours, Wednesday at midnight
+        var today = Plan.publish(ana(), Activity.PADEL, "Pádel", null, COURTS, NOW.plus(Duration.ofHours(1)), 1, null,
+                CLOCK);
+        var later = Plan.publish(ana(), Activity.PADEL, "Pádel", null, COURTS, NOW.plus(Duration.ofHours(30)), 1, null,
+                CLOCK);
+
+        assertThat(page.of(today, Locale.forLanguageTag("es"))).contains("content=\"Pádel · a las 19:00 · Falta 1");
+        assertThat(page.of(later, Locale.forLanguageTag("es")))
+                .contains("content=\"Pádel · el miércoles a las 00:00 · Falta 1");
+        assertThat(page.of(later, Locale.ENGLISH)).contains("content=\"Padel · on Wednesday at 00:00 · 1 spot left");
     }
 }

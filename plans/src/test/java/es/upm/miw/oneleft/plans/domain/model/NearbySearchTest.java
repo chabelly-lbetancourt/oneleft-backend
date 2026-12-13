@@ -32,7 +32,7 @@ class NearbySearchTest {
         assertThat(search.activities()).isEmpty();
         assertThat(search.startsWithin()).isEqualTo(Plan.MAX_HORIZON);
         assertThat(search.includes(Activity.CINEMA)).isTrue();
-        assertThat(search.until(NOW)).isEqualTo(NOW.plus(Duration.ofHours(12)));
+        assertThat(search.until(NOW)).isEqualTo(NOW.plus(Duration.ofHours(48)));
     }
 
     @Test
@@ -46,8 +46,8 @@ class NearbySearchTest {
         assertThatThrownBy(() -> new NearbySearch(LAT, LON, 25_001, null, null, ME))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new NearbySearch(LAT, LON, 1_000, null, Duration.ofMinutes(30), ME))
-                .hasMessage("Only plans starting in the next 1 to 12 hours can be searched");
-        assertThatThrownBy(() -> new NearbySearch(LAT, LON, 1_000, null, Duration.ofHours(13), ME))
+                .hasMessage("Only plans starting in the next 1 to 48 hours can be searched");
+        assertThatThrownBy(() -> new NearbySearch(LAT, LON, 1_000, null, Duration.ofHours(49), ME))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

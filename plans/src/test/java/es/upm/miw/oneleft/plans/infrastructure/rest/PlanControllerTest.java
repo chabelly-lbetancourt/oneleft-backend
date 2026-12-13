@@ -97,9 +97,9 @@ class PlanControllerTest {
     void rejectsPlansOutsideTheNextHoursOrWithWrongData() throws Exception {
         var subject = UUID.randomUUID().toString();
         mockMvc.perform(post(PlanController.PLANS).with(user(subject)).contentType(MediaType.APPLICATION_JSON)
-                        .content(planJson(Instant.now().plus(Duration.ofDays(2)), 1)))
+                        .content(planJson(Instant.now().plus(Duration.ofHours(48).plusMinutes(1)), 1)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("The plan must start within the next 12 hours"))
+                .andExpect(jsonPath("$.detail").value("The plan must start within the next 48 hours"))
                 .andExpect(jsonPath("$.code").value("plan.startsTooLate"));
         mockMvc.perform(post(PlanController.PLANS).with(user(subject)).contentType(MediaType.APPLICATION_JSON)
                         .content(planJson(Instant.now().plus(Duration.ofHours(1)), 0)))

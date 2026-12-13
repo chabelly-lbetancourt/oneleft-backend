@@ -6,7 +6,11 @@ import es.upm.miw.oneleft.plans.infrastructure.config.ShareProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -50,10 +54,15 @@ class SharePage {
             Map.entry(Activity.COFFEE, new String[]{"Café", "Coffee"}),
             Map.entry(Activity.OTHER, new String[]{"Otra actividad", "Other activity"}));
 
-    private final ShareProperties properties;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final Locale SPANISH = Locale.forLanguageTag("es");
 
-    SharePage(ShareProperties properties) {
+    private final ShareProperties properties;
+    private final Clock clock;
+
+    SharePage(ShareProperties properties, Clock clock) {
         this.properties = properties;
+        this.clock = clock;
     }
 
     /** Preview of a plan, in Spanish or English. */
@@ -61,15 +70,28 @@ class SharePage {
         var english = isEnglish(locale);
         var activity = plan.activityOther() != null ? plan.activityOther()
                 : ACTIVITIES.get(plan.activity())[english ? 1 : 0];
-        var time = DateTimeFormatter.ofPattern("HH:mm").withZone(properties.zone()).format(plan.startsAt());
         var spots = switch (plan.freeSpots()) {
             case 0 -> english ? "Full" : "Completo";
             case 1 -> english ? "1 spot left" : "Falta 1";
             default -> english ? plan.freeSpots() + " spots left" : "Faltan " + plan.freeSpots();
         };
-        var description = activity + " · " + (english ? "at " : "a las ") + time + " · " + spots + " · "
+        var description = activity + " · " + when(plan.startsAt(), english) + " · " + spots + " · "
                 + plan.meetingPoint().name();
         return page(english, plan.title(), description, planUrl(plan.id()));
+    }
+
+    /**
+     * «at 18:00», or «on Tuesday at 18:00» when the plan is not today: plans start up to two days ahead. The day of
+     * the week stays right while the messaging apps keep the preview, which «tomorrow» would not.
+     */
+    private String when(Instant startsAt, boolean english) {
+        var start = startsAt.atZone(properties.zone());
+        var time = TIME.format(start);
+        if (start.toLocalDate().equals(LocalDate.now(clock.withZone(properties.zone())))) {
+            return (english ? "at " : "a las ") + time;
+        }
+        var day = start.getDayOfWeek().getDisplayName(TextStyle.FULL, english ? Locale.ENGLISH : SPANISH);
+        return english ? "on " + day + " at " + time : "el " + day + " a las " + time;
     }
 
     /** The plan does not exist (any more): the link goes to the home screen. */
