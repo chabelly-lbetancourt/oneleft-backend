@@ -36,9 +36,11 @@ public class DemoPlansSeeder implements ApplicationRunner {
     /** Explicit opt-in, and never together with production. */
     public static final String PROFILE = "seed & !pro";
 
-    /** Test users of the development realm (fixed ids in oneleft-realm.json). */
+    /** Ana and Lucía are test users of the development realm: same ids as in oneleft-realm.json, so they sign in. */
     public static final Organizer ANA = new Organizer(UUID.fromString("a624d063-bd1e-442d-b52d-8de2df356c13"), "Ana");
-    public static final Organizer LUCIA = new Organizer(UUID.fromString("5d1c7c2e-2f0b-4d6e-9a43-0c1e7a9b0001"), "Lucía");
+    public static final Organizer LUCIA =
+            new Organizer(UUID.fromString("5b0f7c2e-8d4a-4f3b-9c61-2e7a9d4b8f10"), "Lucía");
+    /** Diego, Marta and Javier only exist in the demo data: they have no account in the realm and cannot sign in. */
     static final Organizer DIEGO = new Organizer(UUID.fromString("5d1c7c2e-2f0b-4d6e-9a43-0c1e7a9b0002"), "Diego");
     static final Organizer MARTA = new Organizer(UUID.fromString("5d1c7c2e-2f0b-4d6e-9a43-0c1e7a9b0003"), "Marta");
     static final Organizer JAVIER = new Organizer(UUID.fromString("5d1c7c2e-2f0b-4d6e-9a43-0c1e7a9b0004"), "Javier");
