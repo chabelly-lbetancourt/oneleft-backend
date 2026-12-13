@@ -3,6 +3,7 @@ package es.upm.miw.oneleft.notifications.infrastructure.rest;
 import es.upm.miw.oneleft.notifications.domain.port.in.ManagePreferencesUseCase;
 import es.upm.miw.oneleft.notifications.domain.port.in.ManagePushSubscriptionsUseCase;
 import es.upm.miw.oneleft.notifications.infrastructure.config.KeycloakJwt;
+import es.upm.miw.oneleft.notifications.infrastructure.rest.NotificationDtos.DeviceRequest;
 import es.upm.miw.oneleft.notifications.infrastructure.rest.NotificationDtos.PreferencesDto;
 import es.upm.miw.oneleft.notifications.infrastructure.rest.NotificationDtos.PublicKeyResponse;
 import es.upm.miw.oneleft.notifications.infrastructure.rest.NotificationDtos.SubscriptionRequest;
@@ -22,8 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Notices of nearby plans (HU-006): what each person wants to hear about and the browsers that get them as system
- * notifications.
+ * Notices of nearby plans (HU-006): what each person wants to hear about and the browsers and Android devices
+ * (frontend#55) that get them as system notifications.
  */
 @RestController
 @RequestMapping(NotificationController.NOTIFICATIONS)
@@ -81,6 +82,29 @@ public class NotificationController {
     @ApiResponse(responseCode = "204", description = "Unsubscribed")
     public ResponseEntity<Void> unsubscribe(@AuthenticationPrincipal Jwt jwt, @RequestParam String endpoint) {
         subscriptions.unsubscribe(KeycloakJwt.userId(jwt), endpoint);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/push/devices")
+    @Operation(summary = "Receive the notices on this Android device",
+            description = "The registration token of Firebase Cloud Messaging (frontend#55). Registering it again "
+                    + "refreshes it; a token that belonged to another person moves to this one. Each person keeps the "
+                    + ManagePushSubscriptionsUseCase.MAX_DEVICES + " devices registered most recently.")
+    @ApiResponse(responseCode = "204", description = "Registered")
+    @ApiResponse(responseCode = "400", description = "Not a valid FCM token (code notifications.deviceToken)")
+    @ApiResponse(responseCode = "401", description = "Without a session")
+    public ResponseEntity<Void> registerDevice(@AuthenticationPrincipal Jwt jwt, @RequestBody DeviceRequest request) {
+        subscriptions.registerDevice(request.toDomain(KeycloakJwt.userId(jwt)));
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/push/devices")
+    @Operation(summary = "Stop receiving the notices on this Android device",
+            description = "Only a token of the person: someone else's is left as it is.")
+    @ApiResponse(responseCode = "204", description = "Unregistered, or it was not registered for this person")
+    @ApiResponse(responseCode = "401", description = "Without a session")
+    public ResponseEntity<Void> unregisterDevice(@AuthenticationPrincipal Jwt jwt, @RequestParam String token) {
+        subscriptions.unregisterDevice(KeycloakJwt.userId(jwt), token);
         return ResponseEntity.noContent().build();
     }
 }

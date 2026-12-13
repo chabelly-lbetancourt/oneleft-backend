@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * Delivers a notice of a nearby plan: in the app if it is open and as a system notification in the browsers the person
- * subscribed. Shared by the first batch (HU-006) and the later ones (HU-012).
+ * subscribed and their Android devices (frontend#55). Shared by the first batch (HU-006) and the later ones (HU-012).
  */
 @Component
 public class NoticeDelivery {
@@ -18,15 +18,19 @@ public class NoticeDelivery {
     private final NoticePublisher publisher;
     private final PushSubscriptionRepository subscriptions;
     private final PushSender push;
+    private final DeviceNotifications devices;
 
-    public NoticeDelivery(NoticePublisher publisher, PushSubscriptionRepository subscriptions, PushSender push) {
+    public NoticeDelivery(NoticePublisher publisher, PushSubscriptionRepository subscriptions, PushSender push,
+                          DeviceNotifications devices) {
         this.publisher = publisher;
         this.subscriptions = subscriptions;
         this.push = push;
+        this.devices = devices;
     }
 
     public void deliver(UUID userId, NearbyPlanNotice notice) {
         publisher.publish(notice);
+        devices.send(userId, notice);
         if (!push.enabled()) {
             return;
         }

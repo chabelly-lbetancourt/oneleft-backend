@@ -1,6 +1,7 @@
 package es.upm.miw.oneleft.notifications.infrastructure.rest;
 
 import es.upm.miw.oneleft.notifications.domain.model.Activity;
+import es.upm.miw.oneleft.notifications.domain.model.DeviceToken;
 import es.upm.miw.oneleft.notifications.domain.model.NotificationPreferences;
 import es.upm.miw.oneleft.notifications.domain.model.PushSubscription;
 import es.upm.miw.oneleft.notifications.domain.model.QuietHours;
@@ -57,6 +58,18 @@ final class NotificationDtos {
         PushSubscription toDomain(UUID userId) {
             return new PushSubscription(userId, endpoint, keys == null ? null : keys.p256dh(),
                     keys == null ? null : keys.auth(), language);
+        }
+    }
+
+    /**
+     * The registration token that Firebase Cloud Messaging gives the Android app, plus the language of the app.
+     *
+     * @param language {@code en} or {@code es} (anything else is Spanish)
+     */
+    record DeviceRequest(String token, String language) {
+
+        DeviceToken toDomain(UUID userId) {
+            return new DeviceToken(userId, token, language);
         }
     }
 }

@@ -26,6 +26,8 @@ public class JdbcPersonalData implements PersonalData {
                 "SELECT activity FROM notification_preference_activity WHERE user_id = :userId");
         EXPORT.put("pushSubscriptions",
                 "SELECT endpoint FROM push_subscription WHERE user_id = :userId");
+        EXPORT.put("devices",
+                "SELECT token, language, registered_at FROM device_token WHERE user_id = :userId");
         EXPORT.put("sentNotices",
                 "SELECT plan_id, sent_at, ranking, batch, accepted_at FROM sent_notice WHERE user_id = :userId");
         EXPORT.put("pendingNotices",
@@ -45,6 +47,7 @@ public class JdbcPersonalData implements PersonalData {
             "DELETE FROM sent_notice WHERE user_id = :userId",
             "DELETE FROM saved_alert WHERE user_id = :userId",
             "DELETE FROM push_subscription WHERE user_id = :userId",
+            "DELETE FROM device_token WHERE user_id = :userId",
             "DELETE FROM notification_preferences WHERE user_id = :userId",
             "DELETE FROM member_audience WHERE user_id = :userId",
             "DELETE FROM member_perks WHERE user_id = :userId",

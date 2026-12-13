@@ -10,7 +10,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** HU-039: the cancellation reaches the browsers of everyone in the plan. */
+/** HU-039: the cancellation reaches the browsers and Android devices of everyone in the plan. */
 class PlanCancellationNotifierTest {
 
     private static final UUID ANA = UUID.randomUUID();
@@ -19,7 +19,10 @@ class PlanCancellationNotifierTest {
 
     private final NearbyPlanNotifierTest.Subscriptions subscriptions = new NearbyPlanNotifierTest.Subscriptions();
     private final NearbyPlanNotifierTest.Push push = new NearbyPlanNotifierTest.Push();
-    private final PlanCancellationNotifier notifier = new PlanCancellationNotifier(subscriptions, push);
+    private final DeviceNotificationsTest.Devices devices = new DeviceNotificationsTest.Devices();
+    private final DeviceNotificationsTest.DevicePush devicePush = new DeviceNotificationsTest.DevicePush();
+    private final PlanCancellationNotifier notifier = new PlanCancellationNotifier(subscriptions, push,
+            new DeviceNotifications(devices, devicePush));
     private final PlanCancellation cancellation = new PlanCancellation(UUID.randomUUID(), "Pádel",
             "Pistas de la Albufera", Instant.parse("2026-11-16T17:20:00Z"), List.of(ANA, LUCIA));
 
@@ -46,6 +49,16 @@ class PlanCancellationNotifierTest {
 
         assertThat(notifier.notifyCancellation(cancellation)).isZero();
         assertThat(subscriptions.all).isEmpty();
+    }
+
+    @Test
+    void theAndroidDevicesOfEveryoneInThePlanGetItToo() {
+        subscriptions.save(browser(ANA, "ana-laptop"));
+        devices.save(DeviceNotificationsTest.device(LUCIA, "lucia-phone"));
+        devices.save(DeviceNotificationsTest.device(OTHER, "other"));
+
+        assertThat(notifier.notifyCancellation(cancellation)).isEqualTo(2);
+        assertThat(devicePush.sent).containsExactly("cancelled:" + DeviceNotificationsTest.token("lucia-phone"));
     }
 
     @Test

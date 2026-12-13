@@ -75,7 +75,8 @@ class NearbyPlanNotifierTest {
     private NearbyPlanNotifier at(Instant now) {
         // Before HU-012: everyone at once, nearest first
         var settings = RankingSettings.everyoneAtOnce();
-        return new NearbyPlanNotifier(preferences, alerts, log, new NoticeDelivery(published::add, subscriptions, push),
+        return new NearbyPlanNotifier(preferences, alerts, log,
+                new NoticeDelivery(published::add, subscriptions, push, noDevices()),
                 (userId, otherId) -> blocks.contains(userId + ">" + otherId) || blocks.contains(otherId + ">" + userId),
                 new AudienceFilter(audiences),
                 new CandidateRanker((plan, candidates, at) -> Optional.empty(), settings), new Batches(), settings,
@@ -182,7 +183,7 @@ class NearbyPlanNotifierTest {
 
     @Test
     void preferencesServiceGivesTheDefaultsAndSavesChanges() {
-        var service = new PreferencesService(preferences, subscriptions);
+        var service = new PreferencesService(preferences, subscriptions, new DeviceNotificationsTest.Devices());
         assertThat(service.preferencesOf(LUCIA).enabled()).isFalse();
 
         service.update(wantsEverything(LUCIA, null, 5));
@@ -413,6 +414,11 @@ class NearbyPlanNotifierTest {
     }
 
     /** Also used by {@link PlanReminderNotifierTest} and {@link PlanCancellationNotifierTest}. */
+    /** Without Android devices: the tests of the browsers do not depend on FCM (frontend#55). */
+    static DeviceNotifications noDevices() {
+        return new DeviceNotifications(new DeviceNotificationsTest.Devices(), new DeviceNotificationsTest.DevicePush());
+    }
+
     static final class Subscriptions implements PushSubscriptionRepository {
         final Map<String, PushSubscription> all = new java.util.LinkedHashMap<>();
 

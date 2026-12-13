@@ -36,6 +36,8 @@
         <loki4j.version>2.1.0</loki4j.version>
         <bucket4j.version>8.20.0</bucket4j.version>
         <springdoc.version>3.1.1</springdoc.version>
+        <!-- Firebase Cloud Messaging for the Android app (frontend#55) -->
+        <firebase-admin.version>9.12.0</firebase-admin.version>
         <!-- LLM that turns a sentence into a plan (HU-010) -->
         <spring-ai.version>2.0.2</spring-ai.version>
         <!-- S3 client of the profile photos (HU-020) -->
@@ -90,6 +92,11 @@
                 <groupId>com.github.loki4j</groupId>
                 <artifactId>loki-logback-appender</artifactId>
                 <version>${loki4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.firebase</groupId>
+                <artifactId>firebase-admin</artifactId>
+                <version>${firebase-admin.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
