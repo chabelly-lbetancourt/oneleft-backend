@@ -177,12 +177,30 @@ jobs:
           cache-from: type=gha,scope=ranker
           cache-to: type=gha,mode=max,scope=ranker
 
+  # The volume seed (backend#167): the generator is plain Python, so its tests and a check that the JSONL files of the
+  # services are exactly what it generates (a hand edit or a forgotten regeneration fails here)
+  volume-seed:
+    name: Volume seed · tests and check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Unit tests
+        run: python -m unittest discover -s tools/volume-seed/tests -t tools/volume-seed
+
+      - name: The committed files match the generator
+        run: python tools/volume-seed/generate.py --check
+
   # Result of the CI in the project Slack channel, for pushes to dev/pre/main and for pull requests. The webhook URL
   # is a secret (SLACK_WEBHOOK_URL), never in the repository; without it the notification is skipped. Pull requests
   # from forks do not receive secrets, so they are skipped too.
   notify:
     name: Slack notification
-    needs: [build-test, docker, ranker]
+    needs: [build-test, docker, ranker, volume-seed]
     if: always()
     runs-on: ubuntu-24.04
     env:
