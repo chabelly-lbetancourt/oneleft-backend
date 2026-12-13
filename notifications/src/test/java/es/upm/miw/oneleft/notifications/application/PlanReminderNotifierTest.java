@@ -10,7 +10,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** HU-007: the reminder reaches the browsers of everyone in the plan. */
+/** HU-007: the reminder reaches the browsers and Android devices of everyone in the plan. */
 class PlanReminderNotifierTest {
 
     private static final UUID ANA = UUID.randomUUID();
@@ -19,7 +19,10 @@ class PlanReminderNotifierTest {
 
     private final NearbyPlanNotifierTest.Subscriptions subscriptions = new NearbyPlanNotifierTest.Subscriptions();
     private final NearbyPlanNotifierTest.Push push = new NearbyPlanNotifierTest.Push();
-    private final PlanReminderNotifier notifier = new PlanReminderNotifier(subscriptions, push);
+    private final DeviceNotificationsTest.Devices devices = new DeviceNotificationsTest.Devices();
+    private final DeviceNotificationsTest.DevicePush devicePush = new DeviceNotificationsTest.DevicePush();
+    private final PlanReminderNotifier notifier = new PlanReminderNotifier(subscriptions, push,
+            new DeviceNotifications(devices, devicePush));
     private final PlanReminder reminder = new PlanReminder(UUID.randomUUID(), "Pádel", "Pistas de la Albufera",
             Instant.parse("2026-11-16T17:20:00Z"), List.of(ANA, LUCIA));
 
@@ -46,6 +49,16 @@ class PlanReminderNotifierTest {
 
         assertThat(notifier.remind(reminder)).isZero();
         assertThat(subscriptions.all).isEmpty();
+    }
+
+    @Test
+    void theAndroidDevicesOfEveryoneInThePlanGetItToo() {
+        subscriptions.save(browser(ANA, "ana-laptop"));
+        devices.save(DeviceNotificationsTest.device(LUCIA, "lucia-phone"));
+        devices.save(DeviceNotificationsTest.device(OTHER, "other"));
+
+        assertThat(notifier.remind(reminder)).isEqualTo(2);
+        assertThat(devicePush.sent).containsExactly("reminder:" + DeviceNotificationsTest.token("lucia-phone"));
     }
 
     @Test

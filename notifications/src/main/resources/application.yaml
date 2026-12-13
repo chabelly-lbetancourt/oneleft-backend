@@ -75,3 +75,7 @@ oneleft:
     public-key: ${VAPID_PUBLIC_KEY:}
     private-key: ${VAPID_PRIVATE_KEY:}
     subject: ${VAPID_SUBJECT:mailto:oneleft@alumnos.upm.es}
+  fcm:
+    # Path of the JSON file of a Firebase service account, mounted as a secret (never its content here). Without it,
+    # FCM is off and the Android app only gets the notices while it is open (frontend#55)
+    credentials-file: ${FCM_CREDENTIALS_FILE:}

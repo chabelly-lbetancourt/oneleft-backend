@@ -26,6 +26,15 @@ interface SpringDataPushSubscriptionRepository extends JpaRepository<PushSubscri
     void deleteByUserAndEndpoint(@Param("userId") UUID userId, @Param("endpoint") String endpoint);
 }
 
+interface SpringDataDeviceTokenRepository extends JpaRepository<DeviceTokenEntity, String> {
+
+    List<DeviceTokenEntity> findByUserIdOrderByRegisteredAtDesc(UUID userId);
+
+    @Modifying
+    @Query("delete from DeviceTokenEntity d where d.userId = :userId and d.token = :token")
+    void deleteByUserAndToken(@Param("userId") UUID userId, @Param("token") String token);
+}
+
 interface SpringDataSentNoticeRepository extends JpaRepository<SentNoticeEntity, SentNoticeEntity.Key> {
 
     @Query("select count(n) from SentNoticeEntity n where n.id.userId = :userId and n.sentAt >= :since")

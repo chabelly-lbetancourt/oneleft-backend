@@ -80,7 +80,7 @@ class RankedNoticesTest {
     }
 
     private NoticeDelivery delivery() {
-        return new NoticeDelivery(published::add, subscriptions, push);
+        return new NoticeDelivery(published::add, subscriptions, push, NearbyPlanNotifierTest.noDevices());
     }
 
     private es.upm.miw.oneleft.notifications.domain.port.out.Blocks blocked() {

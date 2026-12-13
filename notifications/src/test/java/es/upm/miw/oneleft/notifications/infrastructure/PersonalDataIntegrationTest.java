@@ -41,6 +41,7 @@ class PersonalDataIntegrationTest {
             "INSERT INTO notification_preferences (user_id, enabled, latitude, longitude, radius_meters, max_per_day, updated_at) VALUES ('$user', true, 40.39, -3.63, 3000, 5, now())",
             "INSERT INTO notification_preference_activity (user_id, activity) VALUES ('$user', 'PADEL')",
             "INSERT INTO push_subscription (endpoint, user_id, p256dh, auth, language, created_at) VALUES ('https://push.example/$user', '$user', 'key', 'auth', 'es', now())",
+            "INSERT INTO device_token (token, user_id, language, registered_at) VALUES ('$user:APA91bExampleTokenForTheTests', '$user', 'es', now())",
             "INSERT INTO sent_notice (user_id, plan_id, sent_at) VALUES ('$user', '$a', now())",
             "INSERT INTO saved_alert (id, user_id, name, latitude, longitude, radius_meters, created_at) VALUES ('$b', '$user', 'Padel', 40.39, -3.63, 2000, now())",
             "INSERT INTO saved_alert_activity (alert_id, activity) VALUES ('$b', 'PADEL')",
@@ -53,6 +54,7 @@ class PersonalDataIntegrationTest {
             new Check("SELECT count(*) FROM notification_preferences WHERE user_id = '$user'", "0", "her preferences"),
             new Check("SELECT count(*) FROM notification_preference_activity WHERE user_id = '$user'", "0", "with their activities"),
             new Check("SELECT count(*) FROM push_subscription WHERE user_id = '$user'", "0", "her subscriptions"),
+            new Check("SELECT count(*) FROM device_token WHERE user_id = '$user'", "0", "her Android devices"),
             new Check("SELECT count(*) FROM sent_notice WHERE user_id = '$user'", "0", "her sent notices"),
             new Check("SELECT count(*) FROM saved_alert WHERE user_id = '$user'", "0", "her saved alerts"),
             new Check("SELECT count(*) FROM saved_alert_activity WHERE alert_id = '$b'", "0", "with their activities"),
@@ -110,6 +112,7 @@ class PersonalDataIntegrationTest {
         .andExpect(jsonPath("$.preferences", hasSize(1)))
         .andExpect(jsonPath("$.preferenceActivities", hasSize(1)))
         .andExpect(jsonPath("$.pushSubscriptions", hasSize(1)))
+        .andExpect(jsonPath("$.devices", hasSize(1)))
         .andExpect(jsonPath("$.sentNotices", hasSize(1)))
         .andExpect(jsonPath("$.pendingNotices", hasSize(1)))
         .andExpect(jsonPath("$.savedAlerts", hasSize(1)));

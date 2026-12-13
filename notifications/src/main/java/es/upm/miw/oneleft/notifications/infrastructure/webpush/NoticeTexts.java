@@ -2,6 +2,7 @@ package es.upm.miw.oneleft.notifications.infrastructure.webpush;
 
 import es.upm.miw.oneleft.notifications.domain.model.Activity;
 import es.upm.miw.oneleft.notifications.domain.model.NearbyPlanNotice;
+import es.upm.miw.oneleft.notifications.domain.model.ParticipationNotice;
 import es.upm.miw.oneleft.notifications.domain.model.PlanCancellation;
 import es.upm.miw.oneleft.notifications.domain.model.PlanReminder;
 
@@ -10,11 +11,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 /**
- * Text of a system notification in the language of the browser's subscription. Inside the app the web writes the
- * notice itself with its translation files; here the server has to, because the notification is shown with the app
- * closed.
+ * Text of a system notification in the language of the browser's subscription or of the Android device (FCM). Inside
+ * the app the web writes the notice itself with its translation files; here the server has to, because the
+ * notification is shown with the app closed.
  */
-final class NoticeTexts {
+public final class NoticeTexts {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     /** Names of every activity (HU-068); «other» is only «Other activity»: the plan page has its own text. */
@@ -82,11 +83,11 @@ final class NoticeTexts {
     private NoticeTexts() {
     }
 
-    static String title(NearbyPlanNotice notice, String language) {
+    public static String title(NearbyPlanNotice notice, String language) {
         return (english(language) ? "Plan nearby: " : "Plan cerca: ") + notice.title();
     }
 
-    static String body(NearbyPlanNotice notice, String language, ZoneId zone) {
+    public static String body(NearbyPlanNotice notice, String language, ZoneId zone) {
         var time = TIME.format(notice.startsAt().atZone(zone));
         var km = String.format(english(language) ? java.util.Locale.ENGLISH : java.util.Locale.forLanguageTag("es"),
                 "%.1f", notice.distanceMeters() / 1000.0);
@@ -98,22 +99,22 @@ final class NoticeTexts {
                 notice.placeName(), km, spots == 1 ? "Falta" : "Faltan", spots);
     }
 
-    static String title(PlanReminder reminder, String language) {
+    public static String title(PlanReminder reminder, String language) {
         return (english(language) ? "Starting soon: " : "Empieza pronto: ") + reminder.title();
     }
 
-    static String body(PlanReminder reminder, String language, ZoneId zone) {
+    public static String body(PlanReminder reminder, String language, ZoneId zone) {
         var time = TIME.format(reminder.startsAt().atZone(zone));
         return english(language)
                 ? "At %s · %s. Tap to see who is going.".formatted(time, reminder.placeName())
                 : "A las %s · %s. Toca para ver quién va.".formatted(time, reminder.placeName());
     }
 
-    static String title(PlanCancellation cancellation, String language) {
+    public static String title(PlanCancellation cancellation, String language) {
         return (english(language) ? "Plan cancelled: " : "Plan cancelado: ") + cancellation.title();
     }
 
-    static String body(PlanCancellation cancellation, String language, ZoneId zone) {
+    public static String body(PlanCancellation cancellation, String language, ZoneId zone) {
         var time = TIME.format(cancellation.startsAt().atZone(zone));
         if (cancellation.byOrganizer()) {
             return english(language)
@@ -125,6 +126,57 @@ final class NoticeTexts {
                 ? "Not enough people joined. It was at %s · %s.".formatted(time, cancellation.placeName())
                 : "No se llegó al mínimo de participantes. Era a las %s · %s.".formatted(time,
                 cancellation.placeName());
+    }
+
+    /** Who joined or left one of the organizer's plans, or the spot that is now theirs (frontend#55). */
+    public static String title(ParticipationNotice notice, String language) {
+        var english = english(language);
+        var prefix = switch (notice.kind()) {
+            case JOINED -> english ? "Someone joined: " : "Nueva persona en tu plan: ";
+            case LEFT -> english ? "Someone left: " : "Alguien ha salido: ";
+            case SPOT_FREED -> english ? "You have a spot: " : "Tienes plaza: ";
+        };
+        return prefix + notice.title();
+    }
+
+    public static String body(ParticipationNotice notice, String language, ZoneId zone) {
+        var english = english(language);
+        var person = name(notice.personName(), english);
+        return switch (notice.kind()) {
+            case JOINED -> (english ? "%s joined. %s" : "%s se ha apuntado. %s")
+                    .formatted(person, spotsLeft(notice.freeSpots(), english));
+            case LEFT -> left(person, notice, english);
+            case SPOT_FREED -> (english ? "A spot was freed and it is yours. It starts at %s."
+                    : "Se ha liberado una plaza y es tuya. Empieza a las %s.")
+                    .formatted(TIME.format(notice.startsAt().atZone(zone)));
+        };
+    }
+
+    private static String left(String person, ParticipationNotice notice, boolean english) {
+        if (notice.promotedName() == null) {
+            return (english ? "%s left. %s" : "%s ha salido. %s")
+                    .formatted(person, spotsLeft(notice.freeSpots(), english));
+        }
+        return english
+                ? "%s left and %s came in from the waiting list.".formatted(person, notice.promotedName())
+                : "%s ha salido y %s entra desde la lista de espera.".formatted(person, notice.promotedName());
+    }
+
+    private static String spotsLeft(int freeSpots, boolean english) {
+        if (freeSpots <= 0) {
+            return english ? "The plan is full." : "El plan está completo.";
+        }
+        if (english) {
+            return freeSpots == 1 ? "1 spot left." : freeSpots + " spots left.";
+        }
+        return freeSpots == 1 ? "Falta 1." : "Faltan " + freeSpots + ".";
+    }
+
+    private static String name(String name, boolean english) {
+        if (name == null || name.isBlank()) {
+            return english ? "Someone" : "Alguien";
+        }
+        return name;
     }
 
     private static boolean english(String language) {

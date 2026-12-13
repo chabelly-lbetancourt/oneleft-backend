@@ -30,6 +30,9 @@ public class RabbitConfig {
     public static final String PLAN_JOINED = "plan.joined";
     /** Durable and shared too: each join (HU-012) tells whether a notice worked, once. */
     public static final String PLAN_JOINED_QUEUE = "notifications.plan-joined";
+    public static final String PLAN_LEFT = "plan.left";
+    /** Durable and shared too: each departure (HU-023) is notified to the Android devices once (frontend#55). */
+    public static final String PLAN_LEFT_QUEUE = "notifications.plan-left";
 
     /** Notices for the app, relayed by the plans service through each person's real-time stream. */
     public static final String NOTIFICATIONS_EXCHANGE = "oneleft.notifications";
@@ -82,6 +85,16 @@ public class RabbitConfig {
     @Bean
     Binding planJoinedBinding(Queue planJoinedQueue, TopicExchange plansExchange) {
         return BindingBuilder.bind(planJoinedQueue).to(plansExchange).with(PLAN_JOINED);
+    }
+
+    @Bean
+    Queue planLeftQueue() {
+        return QueueBuilder.durable(PLAN_LEFT_QUEUE).build();
+    }
+
+    @Bean
+    Binding planLeftBinding(Queue planLeftQueue, TopicExchange plansExchange) {
+        return BindingBuilder.bind(planLeftQueue).to(plansExchange).with(PLAN_LEFT);
     }
 
     @Bean
