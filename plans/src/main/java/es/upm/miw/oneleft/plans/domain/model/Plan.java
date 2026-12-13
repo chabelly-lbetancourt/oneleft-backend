@@ -18,8 +18,8 @@ public class Plan {
 
     /** Minimum lead time so that someone can find out and get there. */
     public static final Duration MIN_LEAD_TIME = Duration.ofMinutes(5);
-    /** OneLeft is for plans "right now": at most 12 hours ahead. */
-    public static final Duration MAX_HORIZON = Duration.ofHours(12);
+    /** OneLeft is for plans in the next few hours: at most 48 hours ahead (two days, so tomorrow can be planned). */
+    public static final Duration MAX_HORIZON = Duration.ofHours(48);
     public static final int MIN_TITLE_LENGTH = 3;
     public static final int MAX_TITLE_LENGTH = 80;
     public static final int MAX_DESCRIPTION_LENGTH = 280;

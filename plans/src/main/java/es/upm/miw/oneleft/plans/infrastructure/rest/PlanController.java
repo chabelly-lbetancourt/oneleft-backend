@@ -95,7 +95,7 @@ public class PlanController {
 
     @PostMapping
     @Operation(summary = "Publish a plan (HU-003)",
-            description = "Publishes a plan that starts between 5 minutes and 12 hours from now, with the free spots "
+            description = "Publishes a plan that starts between 5 minutes and 48 hours from now, with the free spots "
                     + "still to fill and, optionally, a minimum of participants with its deadline (HU-039): if fewer "
                     + "people have joined by then, the plan is cancelled. The organizer can say what makes the "
                     + "place accessible in `meetingPoint.accessibility` (HU-046), and what the plan needs and costs "
@@ -257,8 +257,8 @@ public class PlanController {
                                                    + "activities; all of them if neither is given")
                                            @RequestParam(name = "category", required = false)
                                            List<ActivityCategory> categories,
-                                           @Parameter(description = "Starting within the next hours (1 to 12)")
-                                           @RequestParam(defaultValue = "12") int withinHours,
+                                           @Parameter(description = "Starting within the next hours (1 to 48)")
+                                           @RequestParam(defaultValue = "48") int withinHours,
                                            @Parameter(description = "Order: by distance or by compatibility (HU-031)")
                                            @RequestParam(defaultValue = "DISTANCE") NearbySort sort,
                                            @Parameter(description = "Only the plans whose place has all of these "
@@ -285,7 +285,7 @@ public class PlanController {
                                    @RequestParam(name = "activity", required = false) List<Activity> activities,
                                    @RequestParam(name = "category", required = false)
                                    List<ActivityCategory> categories,
-                                   @RequestParam(defaultValue = "12") int withinHours,
+                                   @RequestParam(defaultValue = "48") int withinHours,
                                    @Parameter(array = @ArraySchema(
                                            schema = @Schema(implementation = AccessibilityFeature.class)))
                                    @RequestParam(required = false) List<String> accessibility) {

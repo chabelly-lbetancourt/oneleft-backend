@@ -88,7 +88,7 @@ public final class PlanDtos {
             @Schema(example = "Padel match, one player missing") String title,
             @Size(max = Plan.MAX_DESCRIPTION_LENGTH) @Schema(example = "Intermediate level, indoor court") String description,
             @NotNull @Valid MeetingPointDto meetingPoint,
-            @NotNull @Schema(description = "Start time: between 5 minutes and 12 hours from now",
+            @NotNull @Schema(description = "Start time: between 5 minutes and 48 hours from now",
                     example = "2026-09-28T17:00:00Z") Instant startsAt,
             @Min(1) @Max(Plan.MAX_SPOTS) @Schema(description = "Free spots to fill", example = "1") int spots,
             @Schema(example = "INTERMEDIATE") Level level,

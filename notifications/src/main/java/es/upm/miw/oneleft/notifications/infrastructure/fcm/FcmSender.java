@@ -33,7 +33,7 @@ class FcmSender implements DevicePushSender {
     private static final Logger log = LoggerFactory.getLogger(FcmSender.class);
     /** As in Web Push: FCM keeps the message until the device is online, but never beyond the start of the plan. */
     private static final Duration MIN_TTL = Duration.ofMinutes(1);
-    private static final Duration MAX_TTL = Duration.ofHours(12);
+    private static final Duration MAX_TTL = Duration.ofHours(48);
 
     /** What each kind of notice is in the data of the message, for the app. */
     static final String NEARBY_PLAN = "nearby-plan";
@@ -58,14 +58,14 @@ class FcmSender implements DevicePushSender {
     public Result send(DeviceToken device, NearbyPlanNotice notice) {
         var language = device.language();
         return deliver(device, new Notice(NEARBY_PLAN, notice.planId(), NoticeTexts.title(notice, language),
-                NoticeTexts.body(notice, language, clock.getZone()), "plan-" + notice.planId(), notice.startsAt()));
+                NoticeTexts.body(notice, language, clock), "plan-" + notice.planId(), notice.startsAt()));
     }
 
     @Override
     public Result send(DeviceToken device, PlanReminder reminder) {
         var language = device.language();
         return deliver(device, new Notice(REMINDER, reminder.planId(), NoticeTexts.title(reminder, language),
-                NoticeTexts.body(reminder, language, clock.getZone()), "plan-" + reminder.planId() + "-reminder",
+                NoticeTexts.body(reminder, language, clock), "plan-" + reminder.planId() + "-reminder",
                 reminder.startsAt()));
     }
 
@@ -74,7 +74,7 @@ class FcmSender implements DevicePushSender {
         var language = device.language();
         // Same tag as the reminder: if it is still shown, the cancellation replaces it
         return deliver(device, new Notice(CANCELLATION, cancellation.planId(),
-                NoticeTexts.title(cancellation, language), NoticeTexts.body(cancellation, language, clock.getZone()),
+                NoticeTexts.title(cancellation, language), NoticeTexts.body(cancellation, language, clock),
                 "plan-" + cancellation.planId() + "-reminder", cancellation.startsAt()));
     }
 
@@ -86,7 +86,7 @@ class FcmSender implements DevicePushSender {
         var tag = "plan-" + notice.planId()
                 + (notice.kind() == ParticipationNotice.Kind.SPOT_FREED ? "-spot" : "-people");
         return deliver(device, new Notice(type, notice.planId(), NoticeTexts.title(notice, language),
-                NoticeTexts.body(notice, language, clock.getZone()), tag, notice.startsAt()));
+                NoticeTexts.body(notice, language, clock), tag, notice.startsAt()));
     }
 
     /** What every notification carries: its kind and plan for the app, the texts and the tag that replaces it. */

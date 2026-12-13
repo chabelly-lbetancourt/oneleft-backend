@@ -144,7 +144,7 @@ class PlanServiceTest {
     @Test
     void invalidPlansAreNeitherStoredNorAnnounced() {
         var command = new PublishPlanCommand(ana(), Activity.PADEL, "Padel match", null, COURTS,
-                NOW.plus(Duration.ofDays(1)), 1, null);
+                NOW.plus(Duration.ofDays(3)), 1, null);
         assertThatThrownBy(() -> service.publish(command)).isInstanceOf(IllegalArgumentException.class);
         assertThat(repository.data).isEmpty();
         assertThat(events).isEmpty();

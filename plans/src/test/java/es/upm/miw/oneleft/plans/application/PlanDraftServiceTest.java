@@ -102,8 +102,8 @@ class PlanDraftServiceTest {
     }
 
     @Test
-    void aTimeOutsideTheNextTwelveHoursOrTooSoonIsNotAcceptedAndSaysWhy() {
-        for (var startsAt : new String[]{"2026-11-17T19:00", "2026-11-16T17:03", "2026-11-16T10:00"}) {
+    void aTimeOutsideTheNextFortyEightHoursOrTooSoonIsNotAcceptedAndSaysWhy() {
+        for (var startsAt : new String[]{"2026-11-18T17:01", "2026-11-16T17:03", "2026-11-16T10:00"}) {
             answer = new RawDraft("PADEL", "Partido", null, "la Albufera", startsAt, 1, null, null);
 
             var draft = service.draft(REQUEST);
@@ -111,6 +111,18 @@ class PlanDraftServiceTest {
             assertThat(draft.startsAt()).as(startsAt).isNull();
             assertThat(draft.missing()).as(startsAt).contains("startsAt");
             assertThat(draft.warnings()).as(startsAt).contains("startsAt.window");
+        }
+    }
+
+    @Test
+    void aTimeTomorrowOrJustAtTheEndOfTheFortyEightHoursIsAccepted() {
+        for (var startsAt : new String[]{"2026-11-17T19:00", "2026-11-18T17:00"}) {
+            answer = new RawDraft("PADEL", "Partido", null, "la Albufera", startsAt, 1, null, null);
+
+            var draft = service.draft(REQUEST);
+
+            assertThat(draft.startsAt()).as(startsAt).isNotNull();
+            assertThat(draft.warnings()).as(startsAt).doesNotContain("startsAt.window");
         }
     }
 

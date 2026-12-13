@@ -13,7 +13,7 @@ import java.time.Duration;
 
 /**
  * Weather forecast (HU-026): Open-Meteo client with short timeouts and its Redis cache. A forecast barely changes in
- * half an hour, and the plans start within the next 12 hours.
+ * half an hour, and the plans start within the next 48 hours.
  */
 @Configuration
 @EnableCaching

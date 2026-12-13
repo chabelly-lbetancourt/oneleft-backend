@@ -32,12 +32,12 @@ class PlanTest {
     void planMustStartInTheNextHours() {
         assertThatThrownBy(() -> padelPlan(ana(), Duration.ofMinutes(4), CLOCK))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at least 5 minutes");
-        assertThatThrownBy(() -> padelPlan(ana(), Duration.ofHours(12).plusMinutes(1), CLOCK))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("next 12 hours");
+        assertThatThrownBy(() -> padelPlan(ana(), Duration.ofHours(48).plusMinutes(1), CLOCK))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("next 48 hours");
         assertThatThrownBy(() -> Plan.publish(ana(), Activity.CINEMA, "Cinema", null, COURTS, null, 1, null, CLOCK))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(padelPlan(ana(), Duration.ofMinutes(5), CLOCK).startsAt()).isEqualTo(NOW.plusSeconds(300));
-        assertThat(padelPlan(ana(), Duration.ofHours(12), CLOCK).startsAt()).isEqualTo(NOW.plusSeconds(43_200));
+        assertThat(padelPlan(ana(), Duration.ofHours(48), CLOCK).startsAt()).isEqualTo(NOW.plusSeconds(172_800));
     }
 
     @Test

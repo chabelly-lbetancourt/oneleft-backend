@@ -162,10 +162,12 @@ class WebPushSenderTest {
     void theMessageExpiresWithinLimitsAroundTheStartOfThePlan() {
         var sender = new WebPushSender(keys(), http, CLOCK);
         pushService.expect(requestTo(ENDPOINT)).andExpect(header("TTL", "60")).andRespond(withStatus(HttpStatus.CREATED));
-        pushService.expect(requestTo(ENDPOINT)).andExpect(header("TTL", "43200")).andRespond(withStatus(HttpStatus.CREATED));
+        pushService.expect(requestTo(ENDPOINT)).andExpect(header("TTL", "86400")).andRespond(withStatus(HttpStatus.CREATED));
+        pushService.expect(requestTo(ENDPOINT)).andExpect(header("TTL", "172800")).andRespond(withStatus(HttpStatus.CREATED));
 
         sender.send(subscription("es"), withStart(NOW.plusSeconds(10)));
         sender.send(subscription("es"), withStart(NOW.plus(Duration.ofDays(1))));
+        sender.send(subscription("es"), withStart(NOW.plus(Duration.ofDays(3))));
 
         pushService.verify();
     }

@@ -32,9 +32,12 @@ import java.util.UUID;
 class WebPushSender implements PushSender {
 
     private static final Logger log = LoggerFactory.getLogger(WebPushSender.class);
-    /** The push service keeps the message until the browser is online, but never beyond the start of the plan. */
+    /**
+     * The push service keeps the message until the browser is online, but never beyond the start of the plan, which
+     * is at most 48 hours ahead (the horizon of a plan in {@code plans}).
+     */
     private static final Duration MIN_TTL = Duration.ofMinutes(1);
-    private static final Duration MAX_TTL = Duration.ofHours(12);
+    private static final Duration MAX_TTL = Duration.ofHours(48);
 
     private final Vapid vapid;
     private final RestClient http;
@@ -61,7 +64,7 @@ class WebPushSender implements PushSender {
     public Result send(PushSubscription subscription, NearbyPlanNotice notice) {
         var language = subscription.language();
         return deliver(subscription, message(NoticeTexts.title(notice, language),
-                NoticeTexts.body(notice, language, clock.getZone()), notice.planId(), "plan-" + notice.planId()),
+                NoticeTexts.body(notice, language, clock), notice.planId(), "plan-" + notice.planId()),
                 notice.startsAt());
     }
 
@@ -70,7 +73,7 @@ class WebPushSender implements PushSender {
         var language = subscription.language();
         // Its own tag: the reminder does not replace the notice of the same plan if it is still shown
         return deliver(subscription, message(NoticeTexts.title(reminder, language),
-                NoticeTexts.body(reminder, language, clock.getZone()), reminder.planId(),
+                NoticeTexts.body(reminder, language, clock), reminder.planId(),
                 "plan-" + reminder.planId() + "-reminder"), reminder.startsAt());
     }
 
@@ -79,7 +82,7 @@ class WebPushSender implements PushSender {
         var language = subscription.language();
         // Same tag as the reminder: if it is still shown, the cancellation replaces it
         return deliver(subscription, message(NoticeTexts.title(cancellation, language),
-                NoticeTexts.body(cancellation, language, clock.getZone()), cancellation.planId(),
+                NoticeTexts.body(cancellation, language, clock), cancellation.planId(),
                 "plan-" + cancellation.planId() + "-reminder"), cancellation.startsAt());
     }
 

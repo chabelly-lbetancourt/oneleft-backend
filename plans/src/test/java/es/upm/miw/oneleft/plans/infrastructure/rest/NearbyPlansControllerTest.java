@@ -91,7 +91,7 @@ class NearbyPlansControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("The radius must be between 500 m and 25 km"))
                 .andExpect(jsonPath("$.code").value("search.radius"));
-        mockMvc.perform(get(nearbyUrl("&withinHours=24")).with(user(subject)))
+        mockMvc.perform(get(nearbyUrl("&withinHours=49")).with(user(subject)))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get(nearbyUrl("&activity=AJEDREZ")).with(user(subject)))
                 .andExpect(status().isBadRequest());

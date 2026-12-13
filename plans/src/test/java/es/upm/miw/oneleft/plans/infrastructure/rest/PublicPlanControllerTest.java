@@ -87,15 +87,17 @@ class PublicPlanControllerTest {
         assertThat(spanish)
                 .contains("<html lang=\"es\">")
                 .contains("<meta property=\"og:title\" content=\"Padel &lt;script&gt;alert(1)&lt;/script&gt; &amp; friends\">")
-                .contains("<meta property=\"og:description\" content=\"Pádel · a las " + time
-                        + " · Falta 1 · Albufera courts\">")
+                // After 22:00 in Madrid the plan is tomorrow and the day of the week comes before the time
+                .contains("<meta property=\"og:description\" content=\"Pádel · ")
+                .contains("a las " + time + " · Falta 1 · Albufera courts\">")
                 .contains("<meta property=\"og:image\" content=\"http://localhost:4200/og-image.png\">")
                 .contains("url=http://localhost:4200/plans/" + planId)
                 .doesNotContain("<script>");
 
         var english = mockMvc.perform(get("/share/plans/" + planId).header(HttpHeaders.ACCEPT_LANGUAGE, "en-GB"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(english).contains("<html lang=\"en\">").contains("Padel · at " + time + " · 1 spot left");
+        assertThat(english).contains("<html lang=\"en\">").contains("Padel · ")
+                .contains("at " + time + " · 1 spot left");
     }
 
     @Test

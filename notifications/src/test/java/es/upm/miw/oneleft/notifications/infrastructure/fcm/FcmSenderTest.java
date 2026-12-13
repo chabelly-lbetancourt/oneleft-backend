@@ -122,9 +122,12 @@ class FcmSenderTest {
     void theMessageExpiresWithinLimitsAroundTheStartOfThePlan() throws IOException {
         sender.send(device("es"), withStart(NOW.plusSeconds(10)));
         sender.send(device("es"), withStart(NOW.plus(Duration.ofDays(1))));
+        sender.send(device("es"), withStart(NOW.plus(Duration.ofDays(3))));
 
         assertThat(child(json(sent.get(0)), "android")).containsEntry("ttl", "60s");
-        assertThat(child(json(sent.get(1)), "android")).containsEntry("ttl", "43200s");
+        // Plans start up to 48 h ahead (#169): the message lasts until the start, and never beyond 48 h
+        assertThat(child(json(sent.get(1)), "android")).containsEntry("ttl", "86400s");
+        assertThat(child(json(sent.get(2)), "android")).containsEntry("ttl", "172800s");
     }
 
     @Test
