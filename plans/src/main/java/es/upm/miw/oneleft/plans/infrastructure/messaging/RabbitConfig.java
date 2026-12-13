@@ -22,6 +22,7 @@ public class RabbitConfig {
     public static final String PLAN_CANCELLED = "plan.cancelled";
     public static final String PLAN_ARRIVAL = "plan.arrival";
     public static final String PLAN_CHECKED_IN = "plan.checked-in";
+    public static final String PLAN_NEEDS_CHANGED = "plan.needs-changed";
     public static final String JOIN_REQUESTED = "plan.join-requested";
     public static final String REQUEST_DECIDED = "plan.request-decided";
     public static final String PLAN_ATTENDANCE_CLOSED = "plan.attendance-closed";

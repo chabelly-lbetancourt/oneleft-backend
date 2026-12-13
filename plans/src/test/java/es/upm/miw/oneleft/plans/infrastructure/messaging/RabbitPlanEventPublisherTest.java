@@ -20,6 +20,7 @@ import es.upm.miw.oneleft.plans.domain.model.ArrivalStatus;
 import es.upm.miw.oneleft.plans.domain.model.PlanArrival;
 import es.upm.miw.oneleft.plans.domain.model.PlanCancelled;
 import es.upm.miw.oneleft.plans.domain.model.PlanCheckedIn;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeedsChanged;
 import es.upm.miw.oneleft.plans.domain.model.PlanReminder;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AnonymousQueue;
@@ -133,6 +134,16 @@ class RabbitPlanEventPublisherTest {
     void aCheckInReachesTheStreamsOfTheGroup() {
         var event = new PlanCheckedIn(UUID.randomUUID(), "Padel", UUID.randomUUID(), "Lucía",
                 List.of(UUID.randomUUID()), Instant.parse("2026-11-16T17:05:00Z"));
+
+        publisher.publish(event);
+
+        verify(subscriptions, timeout(10_000)).dispatch(event);
+    }
+
+    @Test
+    void aChangeOfTheNeedsReachesTheStreamsOfTheParticipants() {
+        var event = new PlanNeedsChanged(UUID.randomUUID(), "Padel", List.of(UUID.randomUUID()),
+                Instant.parse("2026-12-13T10:00:00Z"));
 
         publisher.publish(event);
 

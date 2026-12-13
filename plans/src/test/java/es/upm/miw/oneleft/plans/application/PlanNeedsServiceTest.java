@@ -10,9 +10,12 @@ import es.upm.miw.oneleft.plans.domain.model.MeetingPoint;
 import es.upm.miw.oneleft.plans.domain.model.NotOrganizerException;
 import es.upm.miw.oneleft.plans.domain.model.Plan;
 import es.upm.miw.oneleft.plans.domain.model.PlanNeeds;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeedsChanged;
 import es.upm.miw.oneleft.plans.domain.model.PlanNotFoundException;
 import es.upm.miw.oneleft.plans.domain.model.ValidationException;
+import es.upm.miw.oneleft.plans.domain.port.out.PlanEventPublisher;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
@@ -26,6 +29,11 @@ import static es.upm.miw.oneleft.plans.PlanFixtures.NOW;
 import static es.upm.miw.oneleft.plans.PlanFixtures.ana;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /** HU-041: the organizer writes the material and the cost of the plan, and the group says what each one brings. */
 class PlanNeedsServiceTest {
@@ -38,7 +46,8 @@ class PlanNeedsServiceTest {
     private final JoinPlanServiceTest.Plans plans = new JoinPlanServiceTest.Plans();
     private final OptimisticPlanUpdates updates = new OptimisticPlanUpdates(plans,
             TransactionOperations.withoutTransaction());
-    private final PlanNeedsService service = new PlanNeedsService(updates, CLOCK);
+    private final PlanEventPublisher events = mock(PlanEventPublisher.class);
+    private final PlanNeedsService service = new PlanNeedsService(updates, events, CLOCK);
     private final Plan plan = plans.save(Plan.publish(ana(), Activity.PADEL, null, "Padel 2 vs 2", null,
                     new MeetingPoint("Courts", 40.39, -3.62), NOW.plus(Duration.ofHours(1)), 3, null, null, null,
                     false, Audience.EVERYONE, PlanNeeds.of(null, List.of("Racket", "Balls")), CLOCK)
@@ -149,7 +158,7 @@ class PlanNeedsServiceTest {
         assertThat(started.needs().costPerPerson()).isEqualTo(SIX_EUROS);
         assertThat(started.needs().material().getFirst().broughtBy()).isEqualTo(LUCIA);
 
-        var late = new PlanNeedsService(updates, Clock.fixed(plan.startsAt().plusSeconds(1), ZoneOffset.UTC));
+        var late = new PlanNeedsService(updates, events, Clock.fixed(plan.startsAt().plusSeconds(1), ZoneOffset.UTC));
         conflict(() -> late.estimateCost(plan.id(), ana, null), "plan.started");
         conflict(() -> late.addMaterial(plan.id(), ana, "Water"), "plan.started");
         conflict(() -> late.removeMaterial(plan.id(), ana, racket), "plan.started");
@@ -184,5 +193,35 @@ class PlanNeedsServiceTest {
 
         assertThat(service.bringMaterial(plan.id(), LUCIA, racket).needs().material().getFirst().broughtBy())
                 .isEqualTo(LUCIA);
+    }
+
+    @Test
+    void theParticipantsAreToldWhenTheOrganizerChangesTheCostOrTheMaterial() {
+        service.estimateCost(plan.id(), ana, SIX_EUROS);
+        service.addMaterial(plan.id(), ana, "Water");
+        service.removeMaterial(plan.id(), ana, racket);
+        service.estimateCost(plan.id(), ana, null);
+
+        var told = ArgumentCaptor.forClass(PlanNeedsChanged.class);
+        verify(events, times(4)).publish(told.capture());
+        assertThat(told.getAllValues()).allSatisfy(event -> {
+            assertThat(event.planId()).isEqualTo(plan.id());
+            assertThat(event.title()).isEqualTo("Padel 2 vs 2");
+            assertThat(event.recipientIds()).containsExactlyInAnyOrder(LUCIA, DIEGO);
+            assertThat(event.occurredAt()).isEqualTo(NOW);
+        });
+    }
+
+    @Test
+    void nobodyIsToldWhenNothingChangesOrTheChangeIsRejected() {
+        service.estimateCost(plan.id(), ana, null);
+        service.bringMaterial(plan.id(), LUCIA, racket);
+        service.releaseMaterial(plan.id(), LUCIA, racket);
+        conflict(() -> service.addMaterial(plan.id(), ana, "racket"), PlanNeeds.REPEATED_CODE);
+        assertThatThrownBy(() -> service.estimateCost(plan.id(), LUCIA, SIX_EUROS))
+                .isInstanceOf(NotOrganizerException.class);
+
+        verify(events, never()).publish(any(PlanNeedsChanged.class));
+        assertThat(plans.data.get(plan.id()).needs().material()).hasSize(2);
     }
 }

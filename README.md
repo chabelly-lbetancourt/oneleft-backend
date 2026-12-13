@@ -424,22 +424,33 @@ apunta ninguna deuda (HU-018 está descartada).
 - **Reglas:** todo se puede cambiar hasta que el plan empieza. Decir dos veces «lo llevo yo» no cambia nada; lo que
   ya lleva otra persona no se puede coger, y «ya no lo llevo» solo quita lo propio. Quien sale del plan deja de
   llevar lo que había dicho (vuelve a faltar). Los cambios se guardan con el bloqueo optimista del plan: si dos
-  personas dicen a la vez que llevan lo mismo, solo una se lo queda.
+  personas dicen a la vez que llevan lo mismo, solo una se lo queda (probado con dos hilos contra PostgreSQL).
+- **Sin repetidos:** una misma cosa no puede estar dos veces en la lista (sin distinguir mayúsculas). Así, si la web
+  reintenta `POST /api/v1/plans/{planId}/material`, el segundo intento recibe `409` `plan.material.repeated` en vez de
+  añadirla otra vez; dos unidades van como una sola cosa («2 botes de pelotas»). No se usa `Idempotency-Key` porque
+  ninguna otra petición de la API lo tiene.
+- **Avisos:** cuando quien organiza cambia el coste o el material (poner o quitar el coste, añadir o quitar algo), las
+  personas que se han unido reciben `plan-needs` (`{"planId", "title"}`) en su flujo SSE
+  (`GET /api/v1/plans/events/stream`) y vuelven a pedir el plan. Va por el evento `plan.needs-changed` del exchange
+  `oneleft.plans`, después de guardar el cambio; si no cambia nada (quitar un coste que no había), no se avisa. «Lo
+  llevo yo» y «ya no lo llevo» no avisan.
 - **Errores** (`code` del *Problem Details*): `400` `plan.cost.amount`, `plan.cost.currency`, `plan.material.name` y
   `plan.material.limit`; `401` sin token; `403` `plan.notOrganizer` (el coste y la lista solo los escribe quien
-  organiza); `404` `plan.notFound` y `plan.material.notFound`; `409` `plan.material.taken` (ya lo lleva otra
-  persona), `plan.notParticipant` (no es del grupo), `plan.started` (el plan ha empezado, terminado o se ha
-  cancelado) y `plan.busy`.
+  organiza); `404` `plan.notFound` y `plan.material.notFound`; `409` `plan.material.taken` (ya lo lleva otra persona),
+  `plan.material.repeated` (la lista ya la tiene), `plan.notParticipant` (no es del grupo), `plan.started` (el plan ha
+  empezado, terminado o se ha cancelado) y `plan.busy`.
 - **Datos:** columnas `cost_per_person_cents` y `cost_currency` en `plan` (las dos nulas o ninguna) y tabla
   `plan_material` (`plan_id`, `id`, `name`, `brought_by`, `item_order`), que se borra con el plan
   (`V21__plan_needs.sql`, compatible hacia atrás: los planes anteriores quedan sin coste ni material).
 - **Mis datos y borrar la cuenta (HU-045):** `GET /api/v1/plans/me/data` añade `materialRequested` (lo que pedí en
   mis planes), `materialBrought` (lo que dije que llevaba) y el coste en `plansOrganized`. Al borrar la cuenta se
-  quita su nombre de todo lo que llevaba, que vuelve a faltar.
+  quita su nombre de todo lo que llevaba, que vuelve a faltar; antes se sube la versión de esos planes, para que un
+  guardado que los leyó antes falle por el bloqueo optimista y se reintente con los datos nuevos en vez de volver a
+  escribir su id.
 - **Datos de ejemplo:** el plan «Partido de pádel, falta uno» del perfil `seed` cuesta 6 € por persona y pide una
   pala y un bote de pelotas.
-- **Pendiente:** no hay aviso en tiempo real cuando cambia el material o el coste (la web lo ve al volver a pedir el
-  plan); no hay reparto de gastos reales entre el grupo; y el asistente de HU-010 no los propone.
+- **Pendiente:** la web todavía no escucha `plan-needs` (lo ve al volver a pedir el plan); no hay reparto de gastos
+  reales entre el grupo; y el asistente de HU-010 no los propone.
 
 ### Ventajas por reputación (HU-063)
 

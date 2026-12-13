@@ -73,6 +73,16 @@ class PlanNeedsTest {
     }
 
     @Test
+    void theSameThingIsNotListedTwiceSoARetryAddsNothing() {
+        var needs = PlanNeeds.of(null, List.of("Racket", "Balls"));
+
+        assertThatThrownBy(() -> needs.adding(" balls ")).isInstanceOfSatisfying(JoinRejectedException.class,
+                error -> assertThat(error.code()).isEqualTo(PlanNeeds.REPEATED_CODE));
+        assertThat(needs.adding("Water").material()).extracting(MaterialItem::name)
+                .containsExactly("Racket", "Balls", "Water");
+    }
+
+    @Test
     void aPlanListsAtMostTwentyThings() {
         var full = PlanNeeds.of(null, Collections.nCopies(PlanNeeds.MAX_MATERIAL, "Ball"));
 

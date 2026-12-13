@@ -2,7 +2,9 @@ package es.upm.miw.oneleft.plans.infrastructure.rest;
 
 import com.jayway.jsonpath.JsonPath;
 import es.upm.miw.oneleft.plans.TestcontainersConfiguration;
+import es.upm.miw.oneleft.plans.domain.model.ConcurrentPlanUpdateException;
 import es.upm.miw.oneleft.plans.domain.port.in.PersonalDataUseCase;
+import es.upm.miw.oneleft.plans.domain.port.out.PlanRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,9 +23,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -55,6 +62,9 @@ class PlanNeedsControllerTest {
 
     @Autowired
     private PersonalDataUseCase personalData;
+
+    @Autowired
+    private PlanRepository plans;
 
     private final List<UUID> created = new ArrayList<>();
     private final double latitude = ThreadLocalRandom.current().nextDouble(-70, -65);
@@ -188,6 +198,9 @@ class PlanNeedsControllerTest {
                 .andExpect(jsonPath("$.material", hasSize(1)));
         sending(post(material(plan)), ana, "{\"name\": \"Balls\"}").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.material[*].name", contains("Padel racket", "Balls")));
+        // A retry of the same request, or the same thing written again, lists nothing twice
+        sending(post(material(plan)), ana, "{\"name\": \" balls \"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("plan.material.repeated"));
 
         // Never a decimal number: it is not rounded
         sending(put(cost(plan)), ana, "{\"amountCents\": 12.5, \"currency\": \"EUR\"}")
@@ -291,6 +304,7 @@ class PlanNeedsControllerTest {
         var racket = itemId(plan, 0);
         join(plan, lucia, "Lucía");
         mockMvc.perform(put(bringer(plan, racket)).with(user(lucia, "Lucía"))).andExpect(status().isOk());
+        var readBefore = plans.findById(UUID.fromString(plan)).orElseThrow();
 
         mockMvc.perform(get(MyDataController.MY_DATA).with(user(lucia, "Lucía"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.materialBrought[*].name", contains("Padel racket")))
@@ -305,8 +319,46 @@ class PlanNeedsControllerTest {
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_material WHERE brought_by = ?", Integer.class,
                 UUID.fromString(lucia))).isZero();
+        // A save that had read the plan before the deletion cannot write her back: it has to read it again
+        assertThat(plans.findById(UUID.fromString(plan)).orElseThrow().version())
+                .isGreaterThan(readBefore.version());
+        assertThatThrownBy(() -> plans.save(readBefore)).isInstanceOf(ConcurrentPlanUpdateException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_material WHERE brought_by = ?", Integer.class,
+                UUID.fromString(lucia))).isZero();
         mockMvc.perform(get(detail(plan)).with(user(ana, "Ana")))
                 .andExpect(jsonPath("$.material", hasSize(2)))
                 .andExpect(jsonPath("$.material[0].covered").value(false));
+    }
+
+    @Test
+    void whenTwoSayAtOnceThatTheyBringTheSameThingOnlyOneKeepsIt() throws Exception {
+        var plan = publish(NEEDS);
+        var racket = itemId(plan, 0);
+        join(plan, lucia, "Lucía");
+        join(plan, diego, "Diego");
+        var start = new CountDownLatch(1);
+        List<Callable<String>> attempts = new ArrayList<>();
+        for (var person : List.of(lucia, diego)) {
+            attempts.add(() -> {
+                start.await();
+                var response = mockMvc.perform(put(bringer(plan, racket)).with(user(person, "Test"))).andReturn()
+                        .getResponse();
+                return response.getStatus() == 200 ? "200"
+                        : response.getStatus() + " " + JsonPath.read(response.getContentAsString(), "$.code");
+            });
+        }
+
+        var outcomes = new ArrayList<String>();
+        try (var executor = Executors.newFixedThreadPool(attempts.size())) {
+            List<Future<String>> results = attempts.stream().map(executor::submit).toList();
+            start.countDown();
+            for (var result : results) {
+                outcomes.add(result.get());
+            }
+        }
+
+        assertThat(outcomes).containsExactlyInAnyOrder("200", "409 plan.material.taken");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_material WHERE plan_id = ? AND brought_by IS NOT "
+                + "NULL", Integer.class, UUID.fromString(plan))).isEqualTo(1);
     }
 }
