@@ -7,6 +7,7 @@ import es.upm.miw.oneleft.plans.domain.model.JoinRequested;
 import es.upm.miw.oneleft.plans.domain.model.RequestDecided;
 import es.upm.miw.oneleft.plans.domain.model.PlanJoined;
 import es.upm.miw.oneleft.plans.domain.model.PlanLeftEvent;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeedsChanged;
 import es.upm.miw.oneleft.plans.domain.model.PlanReminder;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.http.MediaType;
@@ -20,7 +21,7 @@ import java.util.UUID;
  * Personal event stream of each signed-in user, open while the app is in use: the organizer learns at once that
  * someone has joined (HU-005) or left (HU-023) their plan, and the first person of a waiting list that a spot is now
  * theirs, anyone who asked for it that a plan they like has been published nearby (HU-006), and everyone in a plan
- * that it is about to start (HU-007).
+ * that it is about to start (HU-007) or that its cost or material changed (HU-041).
  */
 @Component
 public class UserEventSubscriptions extends SseSubscriptions<UUID> {
@@ -35,6 +36,7 @@ public class UserEventSubscriptions extends SseSubscriptions<UUID> {
     static final String PLAN_CANCELLED = "plan-cancelled";
     static final String PLAN_ARRIVAL = "plan-arrival";
     static final String PLAN_CHECK_IN = "plan-check-in";
+    static final String PLAN_NEEDS = "plan-needs";
     static final String BADGE_EARNED = "badge-earned";
     static final String FEED_ACTIVITY = "feed-activity";
     static final String KUDOS = "kudos";
@@ -136,6 +138,18 @@ public class UserEventSubscriptions extends SseSubscriptions<UUID> {
             if (recipients.contains(userId)) {
                 send(emitter, SseEmitter.event().name(PLAN_CHECK_IN).id(event.planId() + ":check-in:" + event.userId())
                         .data(PlanCheckInNotice.of(event), MediaType.APPLICATION_JSON));
+            }
+        });
+    }
+
+    /** The participants hear that the cost or the material of the plan changed (HU-041). */
+    public void dispatch(PlanNeedsChanged event) {
+        var recipients = Set.copyOf(event.recipientIds());
+        forEach((userId, emitter) -> {
+            if (recipients.contains(userId)) {
+                send(emitter, SseEmitter.event().name(PLAN_NEEDS)
+                        .id(event.planId() + ":needs:" + event.occurredAt().toEpochMilli())
+                        .data(PlanNeedsNotice.of(event), MediaType.APPLICATION_JSON));
             }
         });
     }

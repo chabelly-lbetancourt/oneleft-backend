@@ -7,6 +7,7 @@ import es.upm.miw.oneleft.plans.domain.model.PlanCancelled;
 import es.upm.miw.oneleft.plans.domain.model.PlanCheckedIn;
 import es.upm.miw.oneleft.plans.domain.model.PlanJoined;
 import es.upm.miw.oneleft.plans.domain.model.PlanLeftEvent;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeedsChanged;
 import es.upm.miw.oneleft.plans.domain.model.PlanPublished;
 import es.upm.miw.oneleft.plans.domain.model.PlanReminder;
 import es.upm.miw.oneleft.plans.domain.model.RequestDecided;
@@ -70,6 +71,11 @@ public class RabbitPlanEventPublisher implements PlanEventPublisher, AttendanceP
     @Override
     public void publish(PlanCheckedIn event) {
         rabbit.convertAndSend(RabbitConfig.PLANS_EXCHANGE, RabbitConfig.PLAN_CHECKED_IN, event);
+    }
+
+    @Override
+    public void publish(PlanNeedsChanged event) {
+        rabbit.convertAndSend(RabbitConfig.PLANS_EXCHANGE, RabbitConfig.PLAN_NEEDS_CHANGED, event);
     }
 
     @Override

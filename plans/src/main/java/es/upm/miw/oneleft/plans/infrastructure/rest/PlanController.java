@@ -206,7 +206,7 @@ public class PlanController {
     }
 
     @GetMapping(path = EVENTS_STREAM, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "My events in real time (HU-005, HU-006, HU-007, HU-023, HU-039, HU-040)",
+    @Operation(summary = "My events in real time (HU-005, HU-006, HU-007, HU-023, HU-039, HU-040, HU-041)",
             description = "Server-Sent Events for the signed-in user. Emits `ready` on connection; `plan-joined` "
                     + "(PlanJoinedNotice) and `plan-left` (PlanLeftNotice) when someone joins or leaves one of their "
                     + "plans; `plan-spot` (SpotFreedNotice) when a spot is freed for them from a waiting list; "
@@ -214,7 +214,10 @@ public class PlanController {
                     + "`plan-reminder` (PlanReminderNotice) when a plan they are in is about to start; and "
                     + "`plan-cancelled` (PlanCancelledNotice) when a plan they are in or waiting for is cancelled, "
                     + "because it did not reach its minimum of participants or by its organizer (`reason`); and "
-                    + "`plan-arrival` (PlanArrivalNotice) when someone of the group of a plan is on the way or running late (HU-040).")
+                    + "`plan-arrival` (PlanArrivalNotice) when someone of the group of a plan is on the way or running "
+                    + "late (HU-040); "
+                    + "and `plan-needs` (PlanNeedsNotice) when the organizer of a plan they joined changes its cost "
+                    + "per person or its material (HU-041).")
     @ApiResponse(responseCode = "200", description = "Event stream",
             content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
                     schema = @Schema(implementation = PlanJoinedNotice.class)))

@@ -25,7 +25,8 @@ import java.util.UUID;
 
 /**
  * The material and the cost per person of a plan (HU-041). Every answer is the plan as the caller sees it, with its
- * `material` and its `costPerPerson`. The bodies are checked in the domain, so each mistake has its own code.
+ * `material` and its `costPerPerson`. The bodies are checked in the domain, so each mistake has its own code. When the
+ * organizer changes the cost or the material, the participants get `plan-needs` in their real-time stream.
  */
 @RestController
 @RequestMapping(PlanController.PLANS)
@@ -41,6 +42,7 @@ public class PlanNeedsController {
     private static final String NOT_FOUND = "plan.notFound: the plan does not exist";
     private static final String STARTED = "plan.started: the plan has started, finished or been cancelled; or "
             + "plan.busy";
+    private static final String TOLD = " The participants get `plan-needs` in their real-time stream.";
 
     private final PlanNeedsUseCase needs;
 
@@ -51,7 +53,7 @@ public class PlanNeedsController {
     @PutMapping(COST)
     @Operation(summary = "Say what my plan costs each person (HU-041)",
             description = "Only the organizer, until the plan starts. An estimate in cents with its currency, for "
-                    + "information: OneLeft moves no money. It replaces the previous one.")
+                    + "information: OneLeft moves no money. It replaces the previous one." + TOLD)
     @ApiResponse(responseCode = "200", description = "The plan with its cost per person")
     @ApiResponse(responseCode = "400", description = "plan.cost.amount (missing, negative or over 100000 cents) or "
             + "plan.cost.currency (anything but EUR)", content = @Content)
@@ -68,7 +70,7 @@ public class PlanNeedsController {
     @DeleteMapping(COST)
     @Operation(summary = "Take back the cost per person of my plan (HU-041)",
             description = "Only the organizer, until the plan starts. Taking back a cost that was not there changes "
-                    + "nothing.")
+                    + "nothing and tells nobody." + TOLD)
     @ApiResponse(responseCode = "200", description = "The plan, with `costPerPerson` null")
     @ApiResponse(responseCode = "401", description = "Missing or invalid token", content = @Content)
     @ApiResponse(responseCode = "403", description = NOT_ORGANIZER, content = @Content)
@@ -84,14 +86,16 @@ public class PlanNeedsController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add something my plan needs (HU-041)",
             description = "Only the organizer, until the plan starts. It goes last in `material`, and nobody brings "
-                    + "it yet. At most 20 things per plan.")
+                    + "it yet. At most 20 things per plan, each one once (ignoring case): a retry of the same request "
+                    + "gets plan.material.repeated instead of listing it twice." + TOLD)
     @ApiResponse(responseCode = "201", description = "The plan with the new material, last in the list")
     @ApiResponse(responseCode = "400", description = "plan.material.name (empty or over 60 characters) or "
             + "plan.material.limit (the plan already lists 20 things)", content = @Content)
     @ApiResponse(responseCode = "401", description = "Missing or invalid token", content = @Content)
     @ApiResponse(responseCode = "403", description = NOT_ORGANIZER, content = @Content)
     @ApiResponse(responseCode = "404", description = NOT_FOUND, content = @Content)
-    @ApiResponse(responseCode = "409", description = STARTED, content = @Content)
+    @ApiResponse(responseCode = "409", description = "plan.material.repeated: the plan already lists it; or " + STARTED,
+            content = @Content)
     public PlanResponse addMaterial(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                     @PathVariable UUID planId, @RequestBody MaterialRequest material) {
         var userId = UUID.fromString(jwt.getSubject());
@@ -100,7 +104,7 @@ public class PlanNeedsController {
 
     @DeleteMapping(MATERIAL_ITEM)
     @Operation(summary = "Take something off the material of my plan (HU-041)",
-            description = "Only the organizer, until the plan starts, whoever was bringing it.")
+            description = "Only the organizer, until the plan starts, whoever was bringing it." + TOLD)
     @ApiResponse(responseCode = "200", description = "The plan without that material")
     @ApiResponse(responseCode = "401", description = "Missing or invalid token", content = @Content)
     @ApiResponse(responseCode = "403", description = NOT_ORGANIZER, content = @Content)

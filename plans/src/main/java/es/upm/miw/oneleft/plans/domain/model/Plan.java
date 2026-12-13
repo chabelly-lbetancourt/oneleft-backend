@@ -821,6 +821,11 @@ public class Plan {
         return withNeeds(needs.releasedBy(itemId, userId));
     }
 
+    /** Event that tells the participants that the organizer changed the cost or the material (HU-041). */
+    public PlanNeedsChanged needsChanged(Clock clock) {
+        return new PlanNeedsChanged(id, title, groupBut(organizer.id()), clock.instant());
+    }
+
     private List<Arrival> arrivalsWithout(UUID userId) {
         return arrivals.stream().filter(arrival -> !arrival.userId().equals(userId)).toList();
     }

@@ -7,6 +7,7 @@ import es.upm.miw.oneleft.plans.domain.model.ArrivalStatus;
 import es.upm.miw.oneleft.plans.domain.model.PlanArrival;
 import es.upm.miw.oneleft.plans.domain.model.PlanCancelled;
 import es.upm.miw.oneleft.plans.domain.model.PlanCheckedIn;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeedsChanged;
 import es.upm.miw.oneleft.plans.domain.model.PlanReminder;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
@@ -173,6 +174,23 @@ class UserEventSubscriptionsTest {
         var event = new PlanCheckedIn(UUID.randomUUID(), "Padel", UUID.randomUUID(), "Lucía",
                 List.of(UUID.randomUUID()), Instant.now());
         assertThat(PlanCheckInNotice.of(event)).isEqualTo(new PlanCheckInNotice(event.planId(), "Padel", "Lucía"));
+    }
+
+    @Test
+    void aChangeOfTheNeedsReachesTheParticipantsAndNobodyElse() {
+        var lucia = UUID.randomUUID();
+        subscriptions.subscribe(lucia).complete();
+        subscriptions.subscribe(UUID.randomUUID()).complete();
+
+        subscriptions.dispatch(new PlanNeedsChanged(UUID.randomUUID(), "Padel", List.of(lucia), Instant.now()));
+
+        assertThat(subscriptions.size()).isEqualTo(1);
+    }
+
+    @Test
+    void theNeedsNoticeCarriesWhatTheAppShows() {
+        var event = new PlanNeedsChanged(UUID.randomUUID(), "Padel", List.of(UUID.randomUUID()), Instant.now());
+        assertThat(PlanNeedsNotice.of(event)).isEqualTo(new PlanNeedsNotice(event.planId(), "Padel"));
     }
 
     @Test

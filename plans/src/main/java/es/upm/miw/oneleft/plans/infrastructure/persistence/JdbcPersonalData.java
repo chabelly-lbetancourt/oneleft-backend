@@ -70,7 +70,11 @@ public class JdbcPersonalData implements PersonalData {
             "UPDATE plan_waitlist SET name = 'Persona eliminada' WHERE user_id = :userId",
             "UPDATE plan_arrival SET name = 'Persona eliminada' WHERE user_id = :userId",
             "UPDATE plan_check_in SET name = 'Persona eliminada' WHERE user_id = :userId",
-            // Nothing says what they were going to bring: in the plans still to come, someone is missing with it again
+            // Nothing says what they were going to bring: in the plans still to come, someone is missing with it again;
+            // the version of those plans goes up first, so a save that read the plan before fails with optimistic
+            // locking and is retried with fresh data, instead of writing their id back
+            "UPDATE plan SET version = version + 1 WHERE id IN (SELECT plan_id FROM plan_material WHERE brought_by = "
+                + ":userId)",
             "UPDATE plan_material SET brought_by = NULL WHERE brought_by = :userId",
             "DELETE FROM plan_memory WHERE user_id = :userId",
             "DELETE FROM plan_trusted_link WHERE user_id = :userId",

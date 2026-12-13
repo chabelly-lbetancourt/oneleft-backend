@@ -6,6 +6,7 @@ import es.upm.miw.oneleft.plans.domain.model.JoinRequested;
 import es.upm.miw.oneleft.plans.domain.model.PlanCheckedIn;
 import es.upm.miw.oneleft.plans.domain.model.PlanJoined;
 import es.upm.miw.oneleft.plans.domain.model.PlanLeftEvent;
+import es.upm.miw.oneleft.plans.domain.model.PlanNeedsChanged;
 import es.upm.miw.oneleft.plans.domain.model.PlanPublished;
 import es.upm.miw.oneleft.plans.domain.model.PlanReminder;
 import es.upm.miw.oneleft.plans.domain.model.RequestDecided;
@@ -35,5 +36,9 @@ public interface PlanEventPublisher {
 
     /** The organizer decided on a request, or the plan filled up first (HU-069). */
     default void publish(RequestDecided event) {
+    }
+
+    /** The organizer changed the cost or the material of the plan (HU-041). Nothing by default, as above. */
+    default void publish(PlanNeedsChanged event) {
     }
 }
