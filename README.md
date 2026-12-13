@@ -102,6 +102,21 @@ publicar cuando los anteriores ya han empezado.
 | Tests | No, salvo los tests del seed (`@ActiveProfiles("seed")`) |
 | **pro** | Nunca: los *seeders* exigen `seed & !pro` |
 
+### Seed de volumen (backend#167)
+
+Para probar la app con cantidades realistas hay un segundo seed con **50 personas y 500 planes** (pasados, en curso y
+en las próximas 48 h), coherente entre todos los servicios. Va aparte del seed pequeño, porque los E2E dependen de sus
+recuentos:
+
+- Perfil `seed-volume` (los *seeders* exigen `seed-volume & !pro`). Cada servicio carga su fichero
+  `src/main/resources/seed-volume/<servicio>.jsonl` y **solo actúa si su BD termina en `_volume`**. En otro caso
+  registra un ERROR y no toca nada.
+- Cada ejecución borra lo que sembró la anterior (solo por sus ids estables, nunca lo creado a mano) y lo vuelve a
+  generar relativo al ancla `ONELEFT_SEED_VOLUME_ANCHOR`. Un reinicio con la misma ancla no regenera (tabla
+  `volume_seed_state`).
+- Los ficheros los escribe el generador `tools/volume-seed` (ver su README). La CI comprueba que coinciden con él.
+- Cómo arrancarlo y reiniciarlo: `oneleft-infra/docker/README.md`, sección del modo volumen (`volume/run-volume.sh`).
+
 ### Web Push (HU-006)
 
 `notifications` envía los avisos como notificaciones del sistema con **Web Push**, implementado con el JDK: cifrado del
